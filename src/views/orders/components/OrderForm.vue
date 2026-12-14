@@ -180,7 +180,8 @@ const QUICK_TIMES = [
   { label: 'Mañana', time: '11:00' },
   { label: 'Mediodía', time: '13:00' },
   { label: 'Tarde', time: '16:00' },
-  { label: 'Noche', time: '21:00' }
+  { label: '20:00', time: '20:00' },
+  { label: '21:00', time: '21:00' }
 ]
 const openSlots = computed(() =>
   schedule
@@ -337,7 +338,7 @@ const onRucInput = () => {
         </small>
       </div>
 
-      <div class="form-group">
+      <div class="form-group full-width">
         <CustomTimeSelect
            label="Hora Exacta"
            v-model="props.modelValue.deliveryTime"

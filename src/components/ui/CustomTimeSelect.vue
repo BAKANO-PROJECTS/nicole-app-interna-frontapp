@@ -66,6 +66,7 @@ const displayValue = computed(() => {
            <button 
              v-for="time in options" 
              :key="time" 
+             type="button"
              class="time-option"
              :class="{ selected: modelValue === time }"
              @click.stop="selectTime(time)"
@@ -100,6 +101,7 @@ const displayValue = computed(() => {
 }
 
 .select-trigger {
+  box-sizing: border-box;
   width: 100%;
   padding: 0.85rem 1rem;
   background: white;
@@ -146,11 +148,10 @@ const displayValue = computed(() => {
 }
 
 .dropdown-menu {
-  position: absolute;
-  top: calc(100% + 0.5rem);
-  left: 0;
+  box-sizing: border-box;
+  position: relative;
+  margin-top: 0.5rem;
   width: 100%;
-  max-width: 350px; // Prevent super wide on desktop
   background: white;
   border-radius: 12px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
@@ -162,18 +163,15 @@ const displayValue = computed(() => {
   @media(max-width: 500px) {
     width: 100%;
     max-width: none;
-    position: fixed;
-    top: auto;
-    bottom: 0;
-    left: 0;
-    border-radius: 16px 16px 0 0;
+    padding: 0.5rem;
+    border-radius: 12px;
     box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.1);
   }
 }
 
 .time-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(3.75rem, 1fr));
   gap: 0.5rem;
   max-height: 300px;
   overflow-y: auto;
