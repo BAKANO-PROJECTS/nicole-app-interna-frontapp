@@ -135,19 +135,11 @@ const handleRiderSave = async (personData: Partial<DeliveryPerson>) => {
 }
 
 // --- Date & Time Logic ---
-// Misma regla que la tienda web y el link del cliente (admin de la web):
-// nada para el mismo día y solo los horarios configurados (11h00–19h00).
+// El asesor puede agendar para hoy a cualquier hora futura.
 // El retiro directo de tienda no pasa por producción: queda fuera de la regla.
 const isDirectPickup = computed(() => !!props.modelValue.skipProduction)
 const minDate = computed(() => (isDirectPickup.value ? undefined : schedule.minDate.value))
 
-// Retiro directo: horario libre de 07h00 a 20h00 cada 15 minutos (como antes).
-const FREE_SLOTS = Array.from({ length: 53 }, (_, i) => {
-  const minutes = 7 * 60 + i * 15
-  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
-})
-
-// La primera hora depende de la modalidad: delivery 09h00, San Marino 10h00, Mall del Sol 11h00.
 const scheduleCtx = computed(() => ({
   deliveryType: props.modelValue.deliveryType,
   branch: props.modelValue.branch,
@@ -188,7 +180,7 @@ const QUICK_TIMES = [
   { label: 'Mañana', time: '11:00' },
   { label: 'Mediodía', time: '13:00' },
   { label: 'Tarde', time: '16:00' },
-  { label: 'Cierre', time: '19:00' }
+  { label: 'Noche', time: '21:00' }
 ]
 const openSlots = computed(() =>
   schedule
@@ -198,7 +190,7 @@ const openSlots = computed(() =>
 const quickTimes = computed(() => QUICK_TIMES.filter(qt => openSlots.value.includes(qt.time)))
 
 const timeOptions = computed(() => {
-  const slots = isDirectPickup.value ? FREE_SLOTS : openSlots.value
+  const slots = isDirectPickup.value ? schedule.timeSlots.value : openSlots.value
   // En edición, si el pedido tenía otra hora, se conserva en la lista.
   const current = props.modelValue.deliveryTime
   return current && props.isEditMode && !slots.includes(current) ? [...slots, current].sort() : slots
@@ -206,7 +198,7 @@ const timeOptions = computed(() => {
 
 // Hoy después del cierre no quedan horas: se explica en vez de mostrar la lista vacía.
 const noSlotsLeft = computed(() => !isDirectPickup.value && timeOptions.value.length === 0 && schedule.isToday(props.modelValue.deliveryDate))
-const NO_SLOTS_TEXT = 'Ya pasó la última hora de entrega de hoy. Elige mañana, o marca "No enviar a producción" si el cliente ya se lo llevó.'
+const NO_SLOTS_TEXT = 'No quedan horarios disponibles para hoy. Elige otra fecha.'
 
 const selectTime = (time: string) => {
   props.modelValue.deliveryTime = time
@@ -352,7 +344,7 @@ const onRucInput = () => {
            :options="timeOptions"
            :empty-text="NO_SLOTS_TEXT"
            required
-           hint="Horarios de entrega configurados en el admin de la web."
+           hint="Selecciona la hora de entrega o retiro."
         />
         
         <div class="quick-times">
