@@ -3,16 +3,16 @@ import axios from 'axios'
 import { getECTTodayString } from '@/utils/dateUtils'
 
 /**
- * Regla de fechas de entrega. Es la misma de la tienda web y del link del cliente:
- * se configura en el admin de la web (Ajustes → Días de anticipación y horarios).
- *
- * - Nada para el mismo día: la fecha más temprana es hoy + `minLeadDays`.
- * - Solo los horarios configurados (09h00 a 19h00, fijo en la tienda), desde la
- *   primera hora de cada modalidad: delivery 09h00, retiro en San Marino 10h00 y en
- *   Mall del Sol 11h00 (`earliestSlots`, decisión de Nicole del 30/10/2026).
- *
+ * El pedido manual ofrece las 24 horas en intervalos de 15 minutos.
+ * Conserva los días cerrados de la tienda.
  * Si la tienda no responde se usan los valores por defecto, para no bloquear la venta.
  */
+
+const MANUAL_SLOTS = Array.from({ length: 24 * 4 }, (_, i) => {
+  const hour = String(Math.floor(i / 4)).padStart(2, '0')
+  const minutes = String((i % 4) * 15).padStart(2, '0')
+  return `${hour}:${minutes}`
+})
 
 const DEFAULT_MIN_LEAD_DAYS = 1
 const DEFAULT_SLOTS = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00']
@@ -93,6 +93,7 @@ export function useScheduleRules(options: { allowToday?: boolean } = {}) {
   })
 
   const timeSlots = computed(() => {
+    if (allowToday) return MANUAL_SLOTS
     const slots = _settings.value?.timeSlots
     return slots && slots.length ? [...slots].sort() : DEFAULT_SLOTS
   })
@@ -103,6 +104,7 @@ export function useScheduleRules(options: { allowToday?: boolean } = {}) {
 
   /** Primera hora de la modalidad ("" = sin modalidad elegida, todas). */
   const earliestFor = (ctx?: ScheduleContext) => {
+    if (allowToday) return ''
     const e = _settings.value?.earliestSlots || DEFAULT_EARLIEST
     if (ctx?.deliveryType === 'delivery') return e.delivery
     if (ctx?.deliveryType === 'retiro') return e.pickup[ctx.branch || ''] || e.pickupDefault
@@ -132,7 +134,7 @@ export function useScheduleRules(options: { allowToday?: boolean } = {}) {
   const ruleText = computed(() => {
     const first = timeSlots.value[0]?.replace(':', 'h') ?? '11h00'
     const last = timeSlots.value[timeSlots.value.length - 1]?.replace(':', 'h') ?? '19h00'
-    if (allowToday) return `Entregas entre ${first} y ${last}. Puedes agendar para hoy si la hora aún no pasa.`
+    if (allowToday) return 'Puedes agendar las 24 horas, cada 15 minutos. Para hoy, elige una hora futura.'
     if (minLeadDays.value === 0) return `Entregas entre ${first} y ${last}.`
     const desde = minLeadDays.value === 1 ? 'desde mañana' : `con ${minLeadDays.value} días de anticipación`
     return `No hacemos entregas el mismo día: ${desde}, entre ${first} y ${last}.`
