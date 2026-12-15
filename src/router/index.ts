@@ -1,3 +1,4 @@
+import { canViewProspects } from '@/services/corporateProspects.service'
 import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '../views/LoginView.vue'
 import OrderCreateView from '../views/orders/OrderCreateView.vue'
@@ -75,6 +76,12 @@ const router = createRouter({
       name: 'sales-by-responsible',
       component: () => import('../views/reports/SalesByResponsibleView.vue'),
       meta: { requiresAuth: true, title: 'Reporte de Ventas' }
+    },
+    {
+      path: '/reports/prospectos-corporativos',
+      name: 'corporate-prospects',
+      component: () => import('../views/reports/CorporateProspectsView.vue'),
+      meta: { requiresAuth: true, title: 'Prospectos corporativos' }
     },
     {
       path: '/reports/asistente-ventas',
@@ -493,6 +500,11 @@ router.beforeEach((to, from, next) => {
       return
     }
     if (to.name === 'collaboration' && !['COLLABORATOR', 'admin', 'superadmin'].includes(role)) {
+      next('/')
+      return
+    }
+
+    if (to.name === 'corporate-prospects' && !canViewProspects(user)) {
       next('/')
       return
     }
