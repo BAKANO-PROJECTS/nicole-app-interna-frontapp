@@ -70,9 +70,12 @@ onUnmounted(() => {
 <template>
   <main data-hj-suppress>
     <header>
-      <div>
-        <h1>Prospectos corporativos</h1>
-        <p>Última respuesta de cada contacto a eventos@nicole.com.ec</p>
+      <div class="mailbox">
+        <img src="@/assets/eventos.jpeg" width="72" height="72" alt="Equipo de eventos de Nicole" />
+        <div>
+          <h1>Prospectos corporativos</h1>
+          <p>Última respuesta de cada contacto a eventos@nicole.com.ec</p>
+        </div>
       </div>
       <div class="audio">
         <button type="button" :aria-pressed="corporateSound" aria-label="Sonido de respuestas" @click="changeSound">
@@ -144,6 +147,13 @@ header, .audio, .controls, nav, button, a, .row, .identity, .empty, .skeleton {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.mailbox { display: flex; align-items: center; gap: 16px; }
+.mailbox img {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 8%;
 }
 header, nav { justify-content: space-between; flex-wrap: wrap; gap: 16px; }
 h1 { margin: 0; color: $NICOLE-PURPLE; font: 400 clamp(1.75rem, 4vw, 2.5rem)/1.2 $font-principal; }
