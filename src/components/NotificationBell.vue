@@ -6,7 +6,7 @@ import { useNotifications } from '@/composables/useNotifications'
 
 /**
  * Campana de avisos de la app (link del cliente completado, cliente que no llenó,
- * factura que necesita datos…). Se actualiza cada minuto y al volver a la pestaña.
+ * factura que necesita datos…). Se actualiza cada 20 segundos y al volver a la pestaña.
  */
 const props = withDefaults(defineProps<{ placement?: 'sidebar' | 'topbar' }>(), { placement: 'sidebar' })
 
@@ -22,7 +22,8 @@ const toggle = () => {
 const open = async (n: AppNotification) => {
   await markRead(n)
   isOpen.value = false
-  if (n.orderId) router.push({ name: 'order-detail', params: { id: n.orderId } })
+  if (n.type === 'CORPORATE_REPLY') router.push({ name: 'corporate-prospects' })
+  else if (n.orderId) router.push({ name: 'order-detail', params: { id: n.orderId } })
 }
 
 const markAll = () => markAllRead()
@@ -30,6 +31,7 @@ const markAll = () => markAllRead()
 const badge = computed(() => (unread.value > 99 ? '99+' : String(unread.value)))
 
 const iconFor = (type: string) => {
+  if (type === 'CORPORATE_REPLY') return 'fa-envelope-open-text'
   if (type === 'WEB_ORDER_NEW') return 'fa-bag-shopping'
   if (type.includes('COMPLETED')) return 'fa-circle-check'
   if (type.includes('INVOICE')) return 'fa-file-invoice-dollar'
@@ -92,7 +94,7 @@ const timeAgo = (iso: string) => {
           <li v-for="n in notifications" :key="n._id" :class="{ unread: !n.readAt }">
             <button type="button" class="item" @click="open(n)">
               <i class="fa-solid item-icon" :class="iconFor(n.type)"></i>
-              <span class="item-body">
+              <span class="item-body" data-hj-suppress>
                 <span class="item-title">{{ n.title }}</span>
                 <span class="item-msg">{{ n.message }}</span>
                 <span class="item-time">{{ timeAgo(n.createdAt) }}</span>
