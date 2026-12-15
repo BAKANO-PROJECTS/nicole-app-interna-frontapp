@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { needsWheelEmail } from '@/utils/wheelEmail'
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { generateOrderSummary } from '@/utils/orderSummary'
@@ -197,11 +198,11 @@ const openSettleModal = (order: any) => {
   selectedOrderForSettle.value = order
   showSettleModal.value = true
 }
-const handleSettleInIsland = async (islandName: string) => {
+const handleSettleInIsland = async (islandName: string, wheelEmail?: string) => {
   if (!selectedOrderForSettle.value) return
   isSettling.value = true
   try {
-    await OrderService.settleOrderInIsland(selectedOrderForSettle.value._id, islandName)
+    await OrderService.settleOrderInIsland(selectedOrderForSettle.value._id, islandName, wheelEmail)
     success(`Pedido registrado como facturado en ${islandName}`)
     showSettleModal.value = false
     fetchOrders()
@@ -625,6 +626,7 @@ onUnmounted(() => {
     <PaymentModal
       v-if="selectedOrderForPayment"
       :is-open="showPaymentModal"
+      :ask-wheel-email="needsWheelEmail(selectedOrderForPayment)"
       :order-id="selectedOrderForPayment._id"
       :default-amount="selectedOrderForPayment.totalValue"
       :existing-payment="selectedOrderForPayment.paymentDetails"
@@ -644,6 +646,7 @@ onUnmounted(() => {
 
     <SettleInIslandModal
       :is-open="showSettleModal"
+      :ask-wheel-email="needsWheelEmail(selectedOrderForSettle)"
       :order-id="selectedOrderForSettle?._id"
       :is-loading="isSettling"
       @close="showSettleModal = false"

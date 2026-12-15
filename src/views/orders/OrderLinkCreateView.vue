@@ -535,7 +535,7 @@ onMounted(async () => {
               <input id="cl-name" v-model="formData.customerName" autocomplete="off" placeholder="Si ya lo sabes" />
             </div>
             <div class="field">
-              <label for="cl-email">Correo <span class="opt">opcional · recordatorios y factura</span></label>
+              <label for="cl-email">Correo <span class="opt">opcional · recordatorios, factura{{ activeCartSource === 'nicole' ? ' y ruleta al pagar' : '' }}</span></label>
               <input id="cl-email" v-model="customerEmail" type="email" placeholder="cliente@correo.com" />
             </div>
           </div>

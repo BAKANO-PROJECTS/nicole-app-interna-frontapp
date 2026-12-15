@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import WheelEmailField from './WheelEmailField.vue'
 import { ref, watch, onMounted } from 'vue'
 import { useBranches } from '@/composables/useBranches'
 
 const props = defineProps({
+  askWheelEmail: Boolean,
   isOpen: {
     type: Boolean,
     required: true
@@ -16,6 +18,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'confirm'])
 
 const { branchNames: ISLANDS, load: loadBranches } = useBranches()
+const wheelContact = ref<InstanceType<typeof WheelEmailField>>()
 const selectedIsland = ref('')
 
 // Set default to first branch once loaded
@@ -27,7 +30,9 @@ onMounted(() => { loadBranches() })
 
 const handleConfirm = () => {
   if (!selectedIsland.value) return
-  emit('confirm', selectedIsland.value)
+  const wheelEmail = wheelContact.value?.readEmail()
+  if (wheelEmail === null) return
+  emit('confirm', selectedIsland.value, wheelEmail)
 }
 </script>
 
@@ -59,6 +64,7 @@ const handleConfirm = () => {
           </label>
         </div>
 
+        <WheelEmailField v-if="askWheelEmail" ref="wheelContact" />
         <div class="warning-box">
           <i class="fa-solid fa-circle-info"></i>
           <span>Esto marcará el pedido como pagado solo en este sistema. No afecta a Contífico.</span>
@@ -96,6 +102,9 @@ const handleConfirm = () => {
 }
 
 .modal-content {
+  box-sizing: border-box;
+  max-height: 92dvh;
+  overflow-y: auto;
   background: white;
   padding: 1.75rem;
   border-radius: 24px;
@@ -210,6 +219,7 @@ const handleConfirm = () => {
 
 .modal-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 1rem;
   margin-top: 2.25rem;

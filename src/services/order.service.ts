@@ -1,6 +1,7 @@
 import APIBase from './httpBase'
 
 interface OrderData {
+  wheelEmail?: string
   customerName: string
   customerPhone: string
   deliveryDate: string
@@ -222,9 +223,9 @@ class OrderService extends APIBase {
     }
   }
 
-  async settleOrderInIsland(id: string, islandName: string): Promise<any> {
+  async settleOrderInIsland(id: string, islandName: string, wheelEmail?: string): Promise<any> {
     try {
-      const response = await this.post<any>(`orders/${id}/settle-island`, { islandName })
+      const response = await this.post<any>(`orders/${id}/settle-island`, { islandName, wheelEmail })
       return response.data
     } catch (error) {
       console.error('Error settling order in island:', error)

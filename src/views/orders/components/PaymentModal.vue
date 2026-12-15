@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import WheelEmailField from './WheelEmailField.vue'
 import { ref, computed, watch } from 'vue'
 import PaymentFields from './PaymentFields.vue'
 import { useDialog } from '@/composables/useDialog'
 
 const props = defineProps({
+  askWheelEmail: Boolean,
   isOpen: {
     type: Boolean,
     required: true
@@ -24,6 +26,7 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'submit'])
 
+const wheelContact = ref<InstanceType<typeof WheelEmailField>>()
 const dialog = useDialog()
 const isSubmitting = ref(false)
 
@@ -111,6 +114,9 @@ const submitPayment = async () => {
     payload.numero_comprobante = formData.value.numero_comprobante
   }
 
+  const wheelEmail = wheelContact.value?.readEmail()
+  if (wheelEmail === null) return
+  if (wheelEmail) payload.wheelEmail = wheelEmail
   emit('submit', payload)
 }
 </script>
@@ -134,6 +140,7 @@ const submitPayment = async () => {
           :is-loading="isSubmitting" 
           :totalToPay="props.defaultAmount"
         />
+        <WheelEmailField v-if="askWheelEmail && formData.forma_cobro !== 'CR'" :key="orderId" ref="wheelContact" />
       </div>
 
       <div class="modal-footer">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { needsWheelEmail } from '@/utils/wheelEmail'
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import OrderService from '@/services/order.service'
@@ -566,6 +567,7 @@ onUnmounted(() => {
     <PaymentModal
       v-if="order && showPaymentModal"
       :is-open="showPaymentModal"
+      :ask-wheel-email="needsWheelEmail(order)"
       :order-id="order._id"
       :default-amount="outstandingBalance"
       @close="showPaymentModal = false"

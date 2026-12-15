@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WheelEmailField from './components/WheelEmailField.vue'
 import { ref, reactive, watch, onMounted, computed, toRef } from 'vue'
 import OrderService from '@/services/order.service'
 import { useRouter, useRoute } from 'vue-router'
@@ -22,6 +23,7 @@ const route = useRoute()
 const { success, error: showError, info } = useToast()
 
 // UI State
+const wheelContact = ref<InstanceType<typeof WheelEmailField>>()
 const isSubmitting = ref(false)
 const showWhatsAppModal = ref(false)
 const showConfirmationModal = ref(false)
@@ -240,6 +242,8 @@ const onCartSubmit = () => {
     return;
   }
 
+  if (wheelContact.value?.readEmail() === null) return
+
   // Show Confirmation Modal
   showConfirmationModal.value = true
 }
@@ -249,8 +253,11 @@ const executeOrderAction = async () => {
   isSubmitting.value = true
 
   try {
+    const wheelEmail = wheelContact.value?.readEmail()
+    if (wheelEmail === null) return
     const payload = {
       ...formData,
+      ...(wheelEmail ? { wheelEmail } : {}),
       // Handle Credit Sale override
       ...(formData.isCredit ? {
         registerPaymentNow: true,
@@ -307,6 +314,7 @@ const executeOrderAction = async () => {
 }
 
 const resetForm = () => {
+  wheelContact.value?.clearEmail()
   // Reset Form Data
   Object.assign(formData, {
     customerName: '',
@@ -506,6 +514,11 @@ onMounted(async () => {
           :original-delivery-date="originalDeliveryDate"
         />
         
+        <WheelEmailField
+          v-if="!isEditMode && activeCartSource === 'nicole' && !formData.isGlobalCourtesy"
+          ref="wheelContact"
+        />
+
         <OrderCart 
           :cart="cart" 
           :is-submitting="isSubmitting"
