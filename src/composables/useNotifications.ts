@@ -1,6 +1,6 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import NotificationService, { type AppNotification } from '@/services/notification.service'
-import { playOrderAlert, unlockAlertSound } from '@/utils/alertSound'
+import { playCorporateAlert, playOrderAlert, unlockAlertSound } from '@/utils/alertSound'
 
 /**
  * Avisos de la app compartidos por todas las campanas (sidebar y barra móvil):
@@ -14,14 +14,26 @@ const SOUND_KEY = 'nicole_alert_sound'
 // Tipos que significan "llegó un pedido" (los recordatorios no suenan).
 const ALERT_TYPES = new Set(['WEB_ORDER_NEW', 'CLIENT_LINK_COMPLETED'])
 
-const readSound = () => {
+const CORPORATE_KEY = 'nicole_corporate_sound'
+const readSound = (key = SOUND_KEY) => {
   try {
-    return localStorage.getItem(SOUND_KEY) !== 'off'
+    return localStorage.getItem(key) !== 'off'
   } catch {
     return true
   }
 }
 const soundOn = ref(readSound())
+export const corporateSound = ref(readSound(CORPORATE_KEY))
+export const corporateRevision = ref(0)
+export const toggleCorporateSound = () => {
+  corporateSound.value = !corporateSound.value
+  try {
+    localStorage.setItem(CORPORATE_KEY, corporateSound.value ? 'on' : 'off')
+  } catch {
+    // Preferencia temporal en navegadores sin almacenamiento.
+  }
+}
+
 const seenIds = new Set<string>()
 let firstLoad = true
 
@@ -43,7 +55,11 @@ const setSound = (on: boolean) => {
 
 const announce = (fresh: AppNotification[]) => {
   if (!fresh.length) return
-  if (soundOn.value) playOrderAlert()
+  if (soundOn.value && fresh.some(n => ALERT_TYPES.has(n.type))) playOrderAlert()
+  if (fresh.some(n => n.type === 'CORPORATE_REPLY')) {
+    corporateRevision.value++
+    if (corporateSound.value) playCorporateAlert()
+  }
   if ('Notification' in window && Notification.permission === 'granted') {
     const first = fresh[0]!
     try {
@@ -64,16 +80,18 @@ let timer: ReturnType<typeof setInterval> | null = null
 let subscribers = 0
 
 const refresh = (): Promise<void> => {
-  if (!localStorage.getItem('access_token')) return Promise.resolve()
+  const token = localStorage.getItem('access_token')
+  if (!token) return Promise.resolve()
   if (inFlight) return inFlight
   isLoading.value = true
   inFlight = NotificationService.list(30)
     .then((data) => {
+      if (token !== localStorage.getItem('access_token')) return
       notifications.value = data.notifications || []
       unread.value = data.unread ?? notifications.value.filter(n => !n.readAt).length
       failed.value = false
       // Solo suena lo que llegó después de abrir la app, no lo que ya estaba.
-      const fresh = notifications.value.filter(n => !seenIds.has(n._id) && !n.readAt && ALERT_TYPES.has(n.type))
+      const fresh = notifications.value.filter(n => !seenIds.has(n._id) && !n.readAt && (ALERT_TYPES.has(n.type) || n.type === 'CORPORATE_REPLY'))
       notifications.value.forEach(n => seenIds.add(n._id))
       if (!firstLoad) announce(fresh)
       firstLoad = false
@@ -131,6 +149,12 @@ export function useNotifications() {
   onUnmounted(() => {
     subscribers--
     if (subscribers === 0) {
+      notifications.value = []
+      unread.value = 0
+      firstLoad = true
+      seenIds.clear()
+      window.removeEventListener('pointerdown', unlockAlertSound)
+      window.removeEventListener('keydown', unlockAlertSound)
       if (timer) clearInterval(timer)
       timer = null
       window.removeEventListener('focus', onFocus)
