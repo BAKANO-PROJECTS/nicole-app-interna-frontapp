@@ -44,3 +44,24 @@ export function playOrderAlert() {
     osc.stop(t + 0.2)
   })
 }
+
+/** Dos notas suaves y ascendentes para distinguir las respuestas de los pedidos. */
+export function playCorporateAlert() {
+  const c = context()
+  if (!c || c.state !== 'running') return false
+  const start = c.currentTime + 0.02
+  for (const [i, frequency] of [523.25, 783.99].entries()) {
+    const osc = c.createOscillator()
+    const gain = c.createGain()
+    const t = start + i * 0.17
+    osc.type = 'sine'
+    osc.frequency.value = frequency
+    gain.gain.setValueAtTime(0.0001, t)
+    gain.gain.exponentialRampToValueAtTime(0.32, t + 0.015)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.52)
+    osc.connect(gain).connect(c.destination)
+    osc.start(t)
+    osc.stop(t + 0.55)
+  }
+  return true
+}
