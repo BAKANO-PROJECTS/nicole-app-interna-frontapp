@@ -2,12 +2,14 @@
 import { ref, computed, onMounted } from 'vue'
 import ConfirmationModal from '@/components/ConfirmationModal.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
+import { canViewProspects } from '@/services/corporateProspects.service'
 import { useLogout } from '@/composables/useLogout'
 import BodegaTabBar from '@/views/Bodega/components/BodegaTabBar.vue'
 
 const logout = useLogout()
 const mobileOpen = ref(false)
 const userRole = ref<string | null>(null)
+const showProspects = ref(false)
 const userName = ref('')
 const showLogoutConfirm = ref(false)
 
@@ -26,6 +28,7 @@ onMounted(() => {
     try {
       const user = JSON.parse(userInfoStr)
       userRole.value = user.role
+      showProspects.value = canViewProspects(user)
       userName.value = user.name || user.email?.split('@')[0] || 'Usuario'
     } catch { }
   }
@@ -247,6 +250,9 @@ const closePanel = () => { mobileOpen.value = false }
         <router-link to="/admin/dashboard" active-class="active" @click="closePanel">
           <i class="fa-solid fa-gauge-high"></i> Panel de Control
         </router-link>
+        <router-link v-if="showProspects" to="/reports/prospectos-corporativos" active-class="active" @click="closePanel">
+          <i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i> Prospectos corporativos
+        </router-link>
         <router-link to="/reports/asistente-ventas" active-class="active" @click="closePanel">
           <i class="fa-solid fa-wand-magic-sparkles"></i> Asistente de ventas
         </router-link>
@@ -282,6 +288,9 @@ const closePanel = () => { mobileOpen.value = false }
         </router-link>
 
         <span class="nav-group-label">Ventas</span>
+        <router-link v-if="showProspects" to="/reports/prospectos-corporativos" active-class="active" @click="closePanel">
+          <i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i> Prospectos corporativos
+        </router-link>
         <router-link to="/reports/asistente-ventas" active-class="active" @click="closePanel">
           <i class="fa-solid fa-wand-magic-sparkles"></i> Asistente de ventas
         </router-link>
