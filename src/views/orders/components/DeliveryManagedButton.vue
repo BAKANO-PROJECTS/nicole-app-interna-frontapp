@@ -4,6 +4,7 @@ import OrderService from '@/services/order.service'
 import { useToast } from '@/composables/useToast'
 
 const props = defineProps<{
+  inList?: boolean
   order: { _id: string; deliveryType: string; deliveryManaged?: boolean }
 }>()
 const emit = defineEmits<{ updated: [managed: boolean] }>()
@@ -32,15 +33,30 @@ async function toggle() {
     v-if="order.deliveryType === 'delivery'"
     type="button"
     class="delivery-managed"
+    :class="{ 'in-list': inList }"
     :aria-pressed="!!order.deliveryManaged"
     :aria-busy="saving"
     :disabled="saving"
     :title="order.deliveryManaged ? 'Volver a pendiente' : 'Marcar como gestionado'"
     @click.stop="toggle"
   >
-    <i class="fa-solid" :class="order.deliveryManaged ? 'fa-circle-check' : 'fa-clock'" aria-hidden="true"></i>
-    {{ saving ? 'Guardando…' : order.deliveryManaged ? 'Delivery gestionado' : 'Marcar delivery gestionado' }}
-    <i v-if="order.deliveryManaged && !saving" class="fa-solid fa-rotate-left undo" aria-hidden="true"></i>
+    <template v-if="inList">
+      <span v-if="saving">Guardando…</span>
+      <template v-else-if="order.deliveryManaged">
+        <i class="fa-solid fa-square-check" aria-hidden="true"></i>
+        Delivery gestionado
+        <span class="undo-label">Deshacer</span>
+      </template>
+      <template v-else>
+        <i class="fa-regular fa-square" aria-hidden="true"></i>
+        Ya gestioné el delivery
+      </template>
+    </template>
+    <template v-else>
+      <i class="fa-solid" :class="order.deliveryManaged ? 'fa-circle-check' : 'fa-clock'" aria-hidden="true"></i>
+      {{ saving ? 'Guardando…' : order.deliveryManaged ? 'Delivery gestionado' : 'Marcar delivery gestionado' }}
+      <i v-if="order.deliveryManaged && !saving" class="fa-solid fa-rotate-left undo" aria-hidden="true"></i>
+    </template>
   </button>
 </template>
 
@@ -64,6 +80,26 @@ async function toggle() {
     background: #dcfce7;
     color: #11633c;
     border-color: #75cc99;
+  }
+
+  &.in-list {
+    font: 700 0.9rem $font-interface;
+    background: #ffdf95;
+    border-color: #d8961c;
+    color: #603300;
+
+    i { font-size: 1.15rem; }
+    &[aria-pressed="true"] {
+      background: #11633c;
+      color: white;
+      border-color: #11633c;
+    }
+    .undo-label {
+      font-size: 0.78rem;
+      font-weight: 500;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
 
   &:hover { border-color: currentColor; }
