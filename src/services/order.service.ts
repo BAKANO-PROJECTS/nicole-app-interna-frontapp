@@ -63,7 +63,12 @@ class OrderService extends APIBase {
     return response.data
   }
 
-  async getOrders(filters?: { search?: string, startDate?: string, endDate?: string, dateType?: 'deliveryDate' | 'createdAt', dispatchStatus?: string, webPending?: 'true', clientLinkPending?: 'true', salesChannel?: string, brand?: 'nicole' | 'sucree' }): Promise<any[]> {
+  async setDeliveryManaged(id: string, managed: boolean): Promise<{ deliveryManaged: boolean }> {
+    const response = await this.patch<{ deliveryManaged: boolean }>(`orders/${id}/delivery-managed`, { managed })
+    return response.data
+  }
+
+  async getOrders(filters?: { deliveryManaged?: 'true' | 'false' | 'all', search?: string, startDate?: string, endDate?: string, dateType?: 'deliveryDate' | 'createdAt', dispatchStatus?: string, webPending?: 'true', clientLinkPending?: 'true', salesChannel?: string, brand?: 'nicole' | 'sucree' }): Promise<any[]> {
     try {
       const response = await this.get<any[]>('orders', undefined, { params: filters })
       return response.data
