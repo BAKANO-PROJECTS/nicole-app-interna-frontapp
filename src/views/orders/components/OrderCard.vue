@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
+import DeliveryManagedButton from './DeliveryManagedButton.vue'
 import { parseECTDate } from '@/utils/dateUtils'
 import { clientLinkMessage, clientLinkState, copyText } from '@/utils/clientLink'
 import { useToast } from '@/composables/useToast'
@@ -17,6 +18,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'click'): void
+  (e: 'delivery-updated', managed: boolean): void
   (e: 'toggle-select'): void
   (e: 'copy-summary'): void
   (e: 'payment'): void
@@ -228,6 +230,8 @@ const canReturn = computed(() => ['SENT', 'PARTIAL', 'PROBLEM'].includes(o.value
         <dd :title="order.comments">{{ order.comments }}</dd>
       </div>
     </dl>
+
+    <DeliveryManagedButton :order="order" @updated="emit('delivery-updated', $event)" />
 
     <!-- Total -->
     <div class="money">
