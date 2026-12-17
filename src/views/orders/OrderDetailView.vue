@@ -16,6 +16,7 @@ import OrderClientInfo from './components/OrderClientInfo.vue'
 import OrderInvoiceInfo from './components/OrderInvoiceInfo.vue'
 import InvoiceGenerationModal from './components/InvoiceGenerationModal.vue'
 import OrderDeleteModal from './components/OrderDeleteModal.vue'
+import DeliveryManagedButton from './components/DeliveryManagedButton.vue'
 import OrderDeliveryAssign from './components/OrderDeliveryAssign.vue'
 import OrderAuditTimeline from './components/OrderAuditTimeline.vue'
 import OrderLocationEditModal from './components/OrderLocationEditModal.vue'
@@ -479,6 +480,8 @@ onUnmounted(() => {
             :customer-phone="order.customerPhone"
             :delivery-type="order.deliveryType"
           />
+
+          <DeliveryManagedButton :order="order" @updated="fetchOrder" />
 
           <OrderDeliveryAssign
             v-if="order.deliveryType === 'delivery'"
