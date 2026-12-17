@@ -201,12 +201,19 @@ const canReturn = computed(() => ['SENT', 'PARTIAL', 'PROBLEM'].includes(o.value
         <span class="brand" :class="isSucree ? 'sucree' : 'nicole'" :title="isSucree ? 'Pedido de Sucrée' : 'Pedido de Nicole'">
           {{ isSucree ? 'Sucrée' : 'Nicole' }}
         </span>
-        <span class="type" :class="isDelivery ? 'delivery' : 'pickup'" :title="isDelivery ? 'Delivery' : 'Retiro'">
+        <span class="type" :class="{ delivery: isDelivery, managed: isDelivery && order.deliveryManaged, pickup: !isDelivery }">
           <i class="fa-solid" :class="isDelivery ? 'fa-truck-fast' : 'fa-store'"></i>
           {{ isDelivery ? 'Delivery' : 'Retiro' }}
         </span>
       </div>
     </header>
+
+    <DeliveryManagedButton
+      in-list
+      :order="order"
+      :aria-label="(order.deliveryManaged ? 'Deshacer gestión de delivery' : 'Ya gestioné el delivery') + ' de ' + order.customerName"
+      @updated="emit('delivery-updated', $event)"
+    />
 
     <!-- Estados -->
     <div class="chips">
@@ -230,8 +237,6 @@ const canReturn = computed(() => ['SENT', 'PARTIAL', 'PROBLEM'].includes(o.value
         <dd :title="order.comments">{{ order.comments }}</dd>
       </div>
     </dl>
-
-    <DeliveryManagedButton :order="order" @updated="emit('delivery-updated', $event)" />
 
     <!-- Total -->
     <div class="money">
@@ -484,8 +489,13 @@ $line: #ece7ef;
   white-space: nowrap;
 
   &.delivery {
-    background: #fff1f2;
-    color: #be123c;
+    background: #fff5d9;
+    color: #814000;
+
+    &.managed {
+      background: #dcfce7;
+      color: #11633c;
+    }
   }
 
   &.pickup {
