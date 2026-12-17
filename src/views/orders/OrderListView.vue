@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { needsWheelEmail } from '@/utils/wheelEmail'
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { generateOrderSummary } from '@/utils/orderSummary'
 import { useToast } from '@/composables/useToast'
@@ -11,6 +11,7 @@ import OrderService from '@/services/order.service'
 import { useDialog } from '@/composables/useDialog'
 
 // Components
+import DeliveryFilterBar from './components/DeliveryFilterBar.vue'
 import OrderFilterBar from './components/OrderFilterBar.vue'
 import OrderBatchToolbar from './components/OrderBatchToolbar.vue'
 import OrderCard from './components/OrderCard.vue'
@@ -41,6 +42,7 @@ const {
   customEndDate,
   searchQuery,
   brand,
+  deliveryFilter,
   showDatePicker,
   fetchOrders,
   webPendingCount,
@@ -59,6 +61,18 @@ const {
   handleBatchRetry,
   executeBatchRetry
 } = useBatchOrders(orders, fetchOrders)
+
+watch(deliveryFilter, () => selectedOrderIds.value.clear())
+
+function updateDelivery(id: string, managed: boolean) {
+  const order = orders.value.find(item => item._id === id)
+  if (!order) return
+  order.deliveryManaged = managed
+  if (deliveryFilter.value === String(!managed)) {
+    selectedOrderIds.value.delete(id)
+    orders.value = orders.value.filter(item => item._id !== id)
+  }
+}
 
 // --- EXPORT LOGIC ---
 const { isExporting, exportProductionOrder, exportDispatchOrder } = useOrderExport()
@@ -468,6 +482,8 @@ onUnmounted(() => {
         </button>
       </div>
 
+      <DeliveryFilterBar v-model="deliveryFilter" />
+
       <!-- Pedidos de la tienda online por gestionar -->
       <div v-if="webPendingCount > 0 && filterMode !== 'webPending'" class="web-pending-banner">
         <div class="web-pending-info">
@@ -593,6 +609,7 @@ onUnmounted(() => {
           :order="order"
           :is-selected="selectedOrderIds.has(order._id)"
           :batch-mode="filterMode === 'invoiceError' || filterMode === 'unbilled'"
+          @delivery-updated="updateDelivery(order._id, $event)"
           @click="handleCardClick(order)"
           @toggle-select="toggleSelection(order._id)"
           @view-detail="goToDetail(order._id)"
