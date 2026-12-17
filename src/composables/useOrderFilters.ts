@@ -4,6 +4,7 @@ import { getECTTodayString, getECTNow } from '@/utils/dateUtils'
 import { useToast } from '@/composables/useToast'
 
 export type FilterMode = 'today' | 'yesterday' | 'tomorrow' | 'all' | 'custom' | 'invoiceError' | 'unbilled' | 'returns' | 'webPending' | 'clientLinkPending'
+export type DeliveryFilter = '' | 'all' | 'true' | 'false'
 export type DateType = 'deliveryDate' | 'createdAt'
 /** Marca del pedido (cuenta de Contífico). 'all' = Nicole y Sucrée juntas. */
 export type BrandFilter = 'all' | 'nicole' | 'sucree'
@@ -21,6 +22,7 @@ export function useOrderFilters() {
   // Fin del rango de fechas; vacío = filtrar solo el día de customDate
   const customEndDate = ref('')
   const searchQuery = ref('')
+  const deliveryFilter = ref<DeliveryFilter>('')
   const brand = ref<BrandFilter>('all')
 
   // Pedidos de la tienda online pendientes de gestionar (badge del filtro)
@@ -51,7 +53,9 @@ export function useOrderFilters() {
     return filterMode.value === 'custom' || filterMode.value === 'invoiceError' || filterMode.value === 'unbilled' || filterMode.value === 'returns'
   })
 
+  let requestId = 0
   const fetchOrders = async () => {
+    const current = ++requestId
     isLoading.value = true
     try {
       const filters: any = {
@@ -59,6 +63,8 @@ export function useOrderFilters() {
       }
       // La marca se combina con cualquier período y con Entrega / Registro.
       if (brand.value !== 'all') filters.brand = brand.value
+
+      if (deliveryFilter.value) filters.deliveryManaged = deliveryFilter.value
 
       // 1. Search filter
       if (searchQuery.value) {
@@ -109,12 +115,14 @@ export function useOrderFilters() {
       fetchWebPendingCount()
       fetchClientLinkPendingCount()
       const data = await OrderService.getOrders(filters)
-      orders.value = data
+      if (current === requestId) orders.value = data
     } catch (error) {
+      if (current !== requestId) return
+      orders.value = []
       console.error('Error fetching orders:', error)
       showError('Error al cargar los pedidos')
     } finally {
-      isLoading.value = false
+      if (current === requestId) isLoading.value = false
     }
   }
 
@@ -132,7 +140,7 @@ export function useOrderFilters() {
   }
 
   // Reactivity
-  watch([filterMode, customDate, customEndDate, dateType, brand], () => {
+  watch([filterMode, customDate, customEndDate, dateType, brand, deliveryFilter], () => {
     // Logic for clearing 'customDate' when switching modes could be here,
     // but typically we might want to persist if the user comes back.
     // However, if switching To 'today', customDate is ignored anyway.
@@ -161,6 +169,7 @@ export function useOrderFilters() {
     customEndDate,
     searchQuery,
     brand,
+    deliveryFilter,
     showDatePicker,
     fetchOrders,
     webPendingCount,
