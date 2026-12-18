@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import type { reservaPayment } from '@/utils/reserva'
 
 const props = defineProps<{
+  reservation?: ReturnType<typeof reservaPayment>,
   payments: any[],
   totalPaid: number,
   outstandingBalance: number
@@ -15,7 +16,7 @@ const emit = defineEmits(['open-modal'])
   <section class="card payments-card">
      <div class="card-header-row">
        <h2>Pagos Registrados</h2>
-       <button v-if="outstandingBalance > 0.05" @click="emit('open-modal')" class="btn-xs btn-primary">
+       <button v-if="reservation ? reservation.canCollect : outstandingBalance > 0.05" @click="emit('open-modal')" class="btn-xs btn-primary">
          <i class="fas fa-plus"></i> Registrar Cobro
        </button>
      </div>
@@ -65,14 +66,15 @@ const emit = defineEmits(['open-modal'])
             <span class="label">Total Pagado:</span>
             <span class="value success">${{ totalPaid.toFixed(2) }}</span>
           </div>
-          <div v-if="outstandingBalance > 0.05" class="summary-row pending">
+          <div v-if="reservation ? reservation.canCollect : outstandingBalance > 0.05" class="summary-row pending">
             <span class="label">Pendiente:</span>
             <span class="value danger">${{ outstandingBalance.toFixed(2) }}</span>
           </div>
        </div>
      </div>
      <div v-else class="empty-state">
-       <p>No hay pagos registrados aún.</p>
+       <p v-if="reservation?.full && !reservation.cancelled">Ya pagado</p>
+       <p v-else>No hay pagos registrados aún.</p>
      </div>
   </section>
 </template>
