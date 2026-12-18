@@ -21,6 +21,7 @@ import OrderDeliveryAssign from './components/OrderDeliveryAssign.vue'
 import OrderAuditTimeline from './components/OrderAuditTimeline.vue'
 import OrderLocationEditModal from './components/OrderLocationEditModal.vue'
 import OrderWebInfo from './components/OrderWebInfo.vue'
+import { reservaPayment } from '@/utils/reserva'
 import ReservaDetailPanel from './reservas/ReservaDetailPanel.vue'
 import WebOrderContacts from './components/WebOrderContacts.vue'
 import OrderClientLinkCard from './components/OrderClientLinkCard.vue'
@@ -167,7 +168,9 @@ const handleRegenerateConsumidorFinal = async () => {
   }
 }
 
+const reservation = computed(() => reservaPayment(order.value))
 const totalPaid = computed(() => {
+  if (reservation.value) return reservation.value.paid
   if (!order.value?.payments) return 0
   return order.value.payments.reduce((sum: number, p: any) => sum + (p.monto || 0), 0)
 })
@@ -178,6 +181,7 @@ const computedTotal = computed(() => {
 })
 
 const outstandingBalance = computed(() => {
+  if (reservation.value) return reservation.value.balance
   return Math.max(0, computedTotal.value - totalPaid.value)
 })
 
@@ -434,6 +438,7 @@ onUnmounted(() => {
           <OrderPaymentsList
             style="margin-top: 1.5rem;"
             :payments="order.payments"
+            :reservation="reservation"
             :totalPaid="totalPaid"
             :outstandingBalance="outstandingBalance"
             @open-modal="showPaymentModal = true"
@@ -497,6 +502,7 @@ onUnmounted(() => {
           />
 
           <OrderInvoiceInfo
+            :hide-collection="reservation?.canCollect === false"
             :invoiceStatus="order.invoiceStatus"
             :invoiceNeeded="order.invoiceNeeded"
             :invoiceData="order.invoiceData"
