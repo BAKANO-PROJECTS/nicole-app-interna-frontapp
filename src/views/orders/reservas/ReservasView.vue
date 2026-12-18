@@ -53,7 +53,7 @@ async function confirmDiscard(payload: { reason?: string; note?: string }) {
   <main class="reservas">
     <header class="top">
       <div>
-        <h1>Reservas sin pago</h1>
+        <h1>Reservas</h1>
         <p>{{ counts.pending }} por contactar · {{ counts.contacted }} en seguimiento</p>
         <p v-if="reminderStats.returned > 0" class="recovered">
           <i class="fa-solid fa-envelope-open-text"></i>
