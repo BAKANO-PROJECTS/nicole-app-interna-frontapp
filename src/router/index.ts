@@ -56,7 +56,7 @@ const router = createRouter({
       path: '/orders/reservas',
       name: 'reservas',
       component: () => import('../views/orders/reservas/ReservasView.vue'),
-      meta: { requiresAuth: true, title: 'Reservas sin pago' }
+      meta: { requiresAuth: true, title: 'Reservas' }
     },
     {
       path: '/orders/:id',
