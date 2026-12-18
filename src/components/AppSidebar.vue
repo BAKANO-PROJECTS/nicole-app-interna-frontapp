@@ -278,7 +278,7 @@ const closePanel = () => { mobileOpen.value = false }
           <i class="fa-solid fa-basket-shopping"></i> Lista de Pedidos
         </router-link>
         <router-link to="/orders/reservas" active-class="active" @click="closePanel">
-          <i class="fa-solid fa-calendar-check"></i> Reservas sin pago
+          <i class="fa-solid fa-calendar-check"></i> Reservas
         </router-link>
         <router-link to="/orders/link/new" active-class="active" class="nav-primary" @click="closePanel">
           <i class="fa-solid fa-link"></i> Venta con link
