@@ -62,7 +62,7 @@ const placeLabel = computed(() => {
     return linkState.value === 'PENDING' || linkState.value === 'EXPIRED' ? 'Dirección: la pone el cliente' : 'Sin dirección'
   }
   if (o.value.branch) return `Retira en ${o.value.branch}`
-  return linkState.value ? 'Isla: la elige el cliente' : 'Sin sucursal'
+  return linkState.value ? 'Retiro: el cliente elige el punto' : 'Sin sucursal'
 })
 
 const createdLabel = computed(() => {
@@ -254,6 +254,9 @@ const canReturn = computed(() => ['SENT', 'PARTIAL', 'PROBLEM'].includes(o.value
     <footer class="actions" @click.stop>
       <button v-if="order.invoiceStatus === 'ERROR'" type="button" class="primary danger" @click="emit('retry-invoice')">
         <i class="fa-solid fa-rotate-right"></i> Reintentar factura
+      </button>
+      <button v-else-if="linkState === 'EXPIRED'" type="button" class="primary brand" @click="emit('view-detail')">
+        <i class="fa-solid fa-rotate"></i> Ver para renovar
       </button>
       <button v-else-if="linkPending" type="button" class="primary brand" @click="copyMessage">
         <i class="fa-regular fa-copy"></i> Copiar mensaje
