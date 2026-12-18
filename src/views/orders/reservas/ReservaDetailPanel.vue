@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { useReservaActions } from '@/composables/useReservaActions'
-import { STATE_META, discardReasonLabel, formatContactTime, hasPayment, reservaState } from '@/utils/reserva'
+import { STATE_META, discardReasonLabel, formatContactTime, hasPayment, reservaPayment, reservaState } from '@/utils/reserva'
 import ReservaActions from './ReservaActions.vue'
 import ReservaDiscardModal from './ReservaDiscardModal.vue'
 import ReservaReminderTag from './ReservaReminderTag.vue'
@@ -14,6 +14,7 @@ const actions = useReservaActions(() => emit('updated'))
 const showDiscard = shallowRef(false)
 
 const state = computed(() => reservaState(props.order))
+const payment = computed(() => reservaPayment(props.order))
 const meta = computed(() => STATE_META[state.value])
 const isBusy = computed(() => actions.busyId.value !== null)
 const contacts = computed<any[]>(() => [...(props.order.webOrder?.contactLog || [])].reverse())
@@ -32,6 +33,11 @@ async function confirmDiscard(payload: { reason?: string; note?: string }) {
       <h2><i class="fa-regular fa-comments"></i> Seguimiento de la reserva</h2>
       <span class="chip" :class="`t-${meta.tone}`">{{ meta.label }}</span>
     </div>
+
+    <p v-if="payment && !payment.cancelled && (payment.full || payment.partial)" class="status">
+      <span class="chip" :class="payment.full ? 't-ok' : 't-warn'">{{ payment.label }}</span>
+      <span v-if="payment.partial">${{ payment.paid.toFixed(2) }} · Saldo ${{ payment.balance.toFixed(2) }}</span>
+    </p>
 
     <ReservaReminderTag :order="order" />
 
@@ -78,6 +84,7 @@ async function confirmDiscard(payload: { reason?: string; note?: string }) {
 </template>
 
 <style lang="scss" scoped>
+p.status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.85rem; }
 .panel {
   display: flex;
   flex-direction: column;
