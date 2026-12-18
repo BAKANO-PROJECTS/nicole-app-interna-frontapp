@@ -7,6 +7,7 @@ import {
   daysWaiting,
   discardReasonLabel,
   formatContactTime,
+  reservaPayment,
   reservaState,
   waNumber,
   waitingLabel
@@ -33,6 +34,7 @@ const emit = defineEmits<{
 
 const web = computed(() => props.order.webOrder || {})
 const state = computed(() => reservaState(props.order))
+const payment = computed(() => reservaPayment(props.order))
 const meta = computed(() => STATE_META[state.value])
 const selectable = computed(() => canDiscard(props.order))
 
@@ -77,6 +79,11 @@ const discardLine = computed(() => {
       <span class="age" :class="{ late: isLate }">{{ waitingLabel(order.createdAt) }}</span>
     </div>
 
+    <p v-if="payment && !payment.cancelled && (payment.full || payment.partial)" class="status">
+      <span class="chip" :class="payment.full ? 't-ok' : 't-warn'">{{ payment.label }}</span>
+      <span v-if="payment.partial">${{ payment.paid.toFixed(2) }} · Saldo ${{ payment.balance.toFixed(2) }}</span>
+    </p>
+
     <ReservaReminderTag :order="order" />
 
     <p v-if="lastContact" class="log">
@@ -117,6 +124,7 @@ const discardLine = computed(() => {
 </template>
 
 <style lang="scss" scoped>
+p.status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.85rem; }
 $ink: #1e1b24;
 $muted: #6b6475;
 $line: #ece7ef;
