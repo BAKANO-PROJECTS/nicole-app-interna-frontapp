@@ -2,6 +2,7 @@
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import OrderService from '@/services/order.service'
+import { clientLinkStore, clientLinkMessage, clientLinkUrl as publicLinkUrl } from '@/utils/clientLink'
 import { useToast } from '@/composables/useToast'
 import { useDialog } from '@/composables/useDialog'
 import { useBranches } from '@/composables/useBranches'
@@ -17,7 +18,7 @@ import ClientLinkSuccessModal from './components/ClientLinkSuccessModal.vue'
 
 /**
  * Venta con link (contrato v8). El asesor solo cobra: productos, total y pago.
- * Fecha, hora, dirección o isla de retiro y factura los llena el cliente en el
+ * Fecha, hora, dirección o punto de retiro y factura los llena el cliente en el
  * link que se genera al guardar.
  */
 
@@ -79,17 +80,20 @@ const formData = reactive<OrderFormData>(emptyForm())
 const cart = ref<CartItem[]>([])
 
 const activeCartSource = computed<'nicole' | 'sucree' | null>(() => {
-  const first = cart.value[0]
+  const first = cart.value.find(item => !isDeliveryLine(item))
   if (!first) return null
   return first.source || 'nicole'
 })
 
+const store = computed(() => clientLinkStore({ contificoSource: activeCartSource.value }))
+const storeDomain = computed(() => new URL(store.value.url).hostname)
+
 // --- Envío: el valor estimado ES la línea Delivery del carrito ---
 const isDelivery = computed(() => plannedType.value === 'delivery')
-useDeliveryLine({
+const { deliveryLine } = useDeliveryLine({
   cart,
   value: estimatedDeliveryValue,
-  enabled: isDelivery,
+  enabled: computed(() => isDelivery.value && !!activeCartSource.value),
   source: activeCartSource,
   onError: (msg) => showError(msg)
 })
@@ -129,6 +133,13 @@ const applyDefaultSeller = () => {
   formData.sellerIdentification = seller?.identification || ''
   formData.sellerName = seller?.name || ''
 }
+watch(activeCartSource, (source, previous) => {
+  if (previous && previous !== source) {
+    sellerTouched.value = false
+    estimatedDeliveryValue.value = null
+    cart.value = cart.value.filter(item => !isDeliveryLine(item))
+  }
+})
 watch(sellersForSource, applyDefaultSeller)
 
 
@@ -148,7 +159,7 @@ const addToCart = (product: Product) => {
     price,
     quantity: 1,
     isCourtesy: isCourtesyMode.value,
-    source: product.source
+    source: product.source || 'nicole'
   })
 }
 const removeFromCart = (index: number) => { cart.value.splice(index, 1) }
@@ -234,15 +245,22 @@ const paymentReady = computed(() => {
   return Number(formData.paymentDetails?.monto) > 0
 })
 
+// El envío se agrega de forma asíncrona en la cuenta de la marca elegida.
+const deliveryReady = computed(() => {
+  const amount = isDelivery.value ? Number(estimatedDeliveryValue.value || 0) : 0
+  if (!amount) return !deliveryLine.value
+  return deliveryLine.value?.price === Number(amount.toFixed(2))
+})
+
 const steps = computed(() => [
   { n: 1, label: 'Productos', done: productLines.value.length > 0, detail: productLines.value.length ? `${productCount.value} en el pedido` : 'Busca y toca +' },
   {
     n: 2,
-    label: isDelivery.value ? 'Entrega a domicilio' : 'Retiro en isla',
-    done: true,
+    label: isDelivery.value ? 'Entrega a domicilio' : 'Retiro en tienda',
+    done: deliveryReady.value,
     detail: isDelivery.value
       ? Number(estimatedDeliveryValue.value) > 0 ? `Envío ${money(Number(estimatedDeliveryValue.value))}` : 'Sin envío (gratis)'
-      : 'El cliente elige la isla'
+      : 'El cliente elige el punto de retiro'
   },
   {
     n: 3,
@@ -258,7 +276,9 @@ const stepDone = (n: number) => steps.value.find(s => s.n === n)?.done
 
 const validate = (): string | null => {
   if (cart.value.length === 0) return 'Agrega al menos un producto.'
-  if (!cart.value.some(i => !i.name.toLowerCase().includes('delivery'))) return 'El pedido solo tiene envío: agrega los productos.'
+  if (!productLines.value.length) return 'El pedido solo tiene envío: agrega los productos.'
+  if (cart.value.some(item => (item.source || 'nicole') !== activeCartSource.value)) return 'Cada marca necesita su propio pedido.'
+  if (!deliveryReady.value) return 'Revisa el valor del envío antes de generar el enlace.'
   if (!phoneValid.value) return 'Escribe el WhatsApp del cliente (09XXXXXXXX): ahí le llega el link.'
   if (customerEmail.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.value.trim())) return 'El correo no es válido.'
 
@@ -303,9 +323,9 @@ const submit = async () => {
 
   const typeLine = isDelivery.value
     ? `Entrega a domicilio · envío estimado $${envio.toFixed(2)}`
-    : 'Retiro en isla (el cliente elige cuál)'
+    : 'Retiro en tienda (el cliente elige el punto)'
   const ok = await dialog.confirm(
-    `Cliente: ${String(formData.customerName.trim() || phoneDisplay.value).replace(/[<>&]/g, '')}\nTotal cobrado: $${(formData.totalValue || 0).toFixed(2)} · ${paymentMethodLabel.value}\n${typeLine}\n\nSe generará el link para que el cliente gestione su entrega.`,
+    `${store.value.name} · ${storeDomain.value}\nCliente: ${String(formData.customerName.trim() || phoneDisplay.value).replace(/[<>&]/g, '')}\nTotal cobrado: $${(formData.totalValue || 0).toFixed(2)} · ${paymentMethodLabel.value}\n${typeLine}\n\nSe generará el link para que el cliente gestione su entrega.`,
     { title: 'Confirmar venta con link', confirmLabel: 'Generar link', cancelLabel: 'Revisar' }
   )
   if (!ok) return
@@ -357,8 +377,9 @@ const submit = async () => {
 
     const response: any = await OrderService.createOrder(payload)
     createdOrderId.value = response.order?._id || null
-    clientLinkUrl.value = response.clientLinkUrl || ''
-    clientWhatsappMessage.value = response.clientWhatsappMessage || ''
+    const order = response.order
+    clientLinkUrl.value = publicLinkUrl(order)
+    clientWhatsappMessage.value = clientLinkUrl.value ? clientLinkMessage(order) : ''
     createdPhone.value = formData.customerPhone
     if (!clientLinkUrl.value) {
       info('El pedido se guardó, pero el servidor no devolvió el link. Revísalo en el detalle del pedido.')
@@ -477,7 +498,7 @@ onMounted(async () => {
             <span class="badge"><i class="fa-solid fa-check"></i></span>
             <div class="card-title">
               <h2 id="st-2">¿Cómo lo recibe?</h2>
-              <p>La dirección exacta o la isla las elige el cliente en el link.</p>
+              <p>El cliente elige la dirección o el punto de retiro en el enlace.</p>
             </div>
           </div>
 
@@ -485,12 +506,12 @@ onMounted(async () => {
             <button type="button" role="radio" :aria-checked="isDelivery" :class="{ active: isDelivery }" @click="plannedType = 'delivery'">
               <i class="fa-solid fa-truck-fast"></i>
               <strong>Entrega a domicilio</strong>
-              <small>Sale del Centro de Producción</small>
+              <small>El cliente marca su ubicación</small>
             </button>
             <button type="button" role="radio" :aria-checked="!isDelivery" :class="{ active: !isDelivery }" @click="plannedType = 'retiro'">
               <i class="fa-solid fa-store"></i>
-              <strong>Retiro en isla</strong>
-              <small>Mall del Sol, San Marino…</small>
+              <strong>Retiro en tienda</strong>
+              <small>Según disponibilidad de la tienda</small>
             </button>
           </div>
 
@@ -500,7 +521,7 @@ onMounted(async () => {
               <span>$</span>
               <input id="cl-envio" v-model.number="estimatedDeliveryValue" type="number" min="0" step="0.25" inputmode="decimal" placeholder="4.50" />
             </div>
-            <small class="hint">Es un estimado. Si el recorrido real cuesta distinto, la diferencia la asume Nicole.</small>
+            <small class="hint">Es un estimado. Si el recorrido real cuesta distinto, la diferencia la asume la tienda.</small>
           </div>
         </section>
 
@@ -597,6 +618,9 @@ onMounted(async () => {
       <aside class="summary" aria-label="Resumen de la venta">
         <div class="summary-card">
           <h2>Resumen</h2>
+          <p v-if="activeCartSource" class="hint" role="status">
+            <strong>{{ store.name }}</strong> · El cliente completará sus datos en {{ storeDomain }}.
+          </p>
 
           <ul class="checklist">
             <li v-for="step in steps" :key="step.n" :class="{ ok: step.done }">
