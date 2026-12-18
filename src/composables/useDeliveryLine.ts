@@ -67,7 +67,9 @@ export function useDeliveryLine(options: {
     }
 
     try {
-      const product = await findDeliveryProduct(source.value || 'nicole')
+      const requestedSource = source.value || 'nicole'
+      const product = await findDeliveryProduct(requestedSource)
+      if (requestedSource !== (source.value || 'nicole')) return
       if (!product) {
         onError?.('No encontré el producto "Delivery" en Contífico. Agrégalo desde el catálogo.')
         return
