@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useToast } from '@/composables/useToast'
 
 const props = defineProps<{
+  hideCollection?: boolean,
   invoiceStatus: string,
   invoiceNeeded: boolean,
   invoiceData: any,
@@ -308,7 +309,7 @@ const personTypeMismatch = computed(() => {
     <div class="inv-actions">
       <!-- PROCESSED state -->
       <template v-if="invoiceStatus === 'PROCESSED'">
-        <button class="inv-btn inv-btn--primary" @click="$emit('open-payment-modal')">
+        <button v-if="!hideCollection" class="inv-btn inv-btn--primary" @click="$emit('open-payment-modal')">
           <i class="fas fa-hand-holding-usd"></i>
           Registrar Cobro
         </button>
