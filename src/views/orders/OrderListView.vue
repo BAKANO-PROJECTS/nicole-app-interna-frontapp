@@ -25,7 +25,7 @@ import SettleInIslandModal from './components/SettleInIslandModal.vue'
 import OrderDeleteModal from './components/OrderDeleteModal.vue'
 import ReservaDiscardModal from './reservas/ReservaDiscardModal.vue'
 import { useReservaActions } from '@/composables/useReservaActions'
-import { canDiscard } from '@/utils/reserva'
+import { canDiscard, reservaPayment } from '@/utils/reserva'
 import BatchRetryModal from './components/BatchRetryModal.vue'
 
 const router = useRouter()
@@ -236,7 +236,7 @@ const handleEditOrder = (order: any) => {
     query: { edit: order._id }
   })
 }
-// Una reserva sin pago no se borra: se descarta (pasa a Reservas sin pago → Descartadas).
+// Una reserva sin pago no se borra: se descarta (pasa a Reservas → Descartadas).
 const reservaToDiscard = ref<any>(null)
 const { busyId: discardBusyId, discard: discardReservas } = useReservaActions(() => fetchOrders())
 const handleDeleteOrder = (order: any) => {
@@ -645,8 +645,8 @@ onUnmounted(() => {
       :is-open="showPaymentModal"
       :ask-wheel-email="needsWheelEmail(selectedOrderForPayment)"
       :order-id="selectedOrderForPayment._id"
-      :default-amount="selectedOrderForPayment.totalValue"
-      :existing-payment="selectedOrderForPayment.paymentDetails"
+      :default-amount="reservaPayment(selectedOrderForPayment)?.balance ?? selectedOrderForPayment.totalValue"
+      :existing-payment="reservaPayment(selectedOrderForPayment) ? null : selectedOrderForPayment.paymentDetails"
       @close="showPaymentModal = false"
       @submit="handlePaymentRegister"
     />
