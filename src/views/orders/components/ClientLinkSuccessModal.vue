@@ -44,11 +44,13 @@ const sendWhatsApp = () => {
         <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="cl-success-title">
           <div class="success-icon"><i class="fa-solid fa-check"></i></div>
           <h2 id="cl-success-title">Venta registrada</h2>
-          <p class="lead">
-            Copia el mensaje y pégalo en el WhatsApp del cliente. En el link elige fecha, hora, dirección (o la isla de retiro) y sus datos de factura.
+          <p v-if="url" class="lead">
+            Copia el mensaje y pégalo en el WhatsApp del cliente. En el link elige fecha, hora, dirección o punto de retiro y sus datos de factura.
           </p>
 
+          <p v-else class="lead">Abre el pedido para recuperar el enlace del cliente.</p>
           <textarea
+            v-if="url"
             class="message-preview"
             :value="message"
             readonly
@@ -57,11 +59,11 @@ const sendWhatsApp = () => {
             @focus="($event.target as HTMLTextAreaElement).select()"
           ></textarea>
 
-          <button type="button" class="btn-primary" @click="copyMessage">
+          <button v-if="url" type="button" class="btn-primary" @click="copyMessage">
             <i class="fa-regular fa-copy"></i> Copiar mensaje
           </button>
 
-          <div class="link-box">
+          <div v-if="url" class="link-box">
             <input :value="url" readonly @focus="($event.target as HTMLInputElement).select()" />
             <button type="button" class="btn-copy" @click="copy" title="Copiar link">
               <i class="fa-regular fa-copy"></i>
@@ -75,7 +77,7 @@ const sendWhatsApp = () => {
           </ul>
 
           <div class="actions">
-            <button type="button" class="btn-wa" @click="sendWhatsApp">
+            <button v-if="url" type="button" class="btn-wa" @click="sendWhatsApp">
               <i class="fa-brands fa-whatsapp"></i> Abrir WhatsApp con el mensaje
             </button>
             <button v-if="orderId" type="button" class="btn-secondary" @click="emit('go-to-order')">
@@ -107,6 +109,8 @@ const sendWhatsApp = () => {
   padding: 2rem;
   width: 100%;
   max-width: 520px;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   box-shadow: 0 25px 50px rgba(0, 0, 0, 0.15);
   text-align: center;
 }
