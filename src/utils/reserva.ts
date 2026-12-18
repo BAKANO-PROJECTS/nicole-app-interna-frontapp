@@ -1,4 +1,4 @@
-/** Reglas y textos del seguimiento de reservas sin pago. El backend las vuelve a validar. */
+/** Reglas y textos del seguimiento de reservas. El backend las vuelve a validar. */
 
 export type ReservaState = 'pending' | 'contacted' | 'managed' | 'discarded' | 'voided'
 export type ReservaFilter = 'pending' | 'contacted' | 'managed' | 'discarded' | 'all'
@@ -14,8 +14,8 @@ export const RESERVA_FILTERS: Array<{ key: ReservaFilter; label: string }> = [
 
 export const EMPTY_MESSAGES: Record<ReservaFilter, string> = {
   pending: 'No hay reservas esperando un primer contacto.',
-  contacted: 'Aquí aparecen las reservas ya contactadas que todavía no pagan.',
-  managed: 'Aquí aparecen las reservas pagadas.',
+  contacted: 'Aquí aparecen las reservas contactadas o con abonos pendientes de gestión.',
+  managed: 'Aquí aparecen las reservas gestionadas, incluidas las que ya se pagaron.',
   discarded: 'Aquí aparecen las reservas de clientes que no compraron.',
   all: 'Todavía no hay reservas.'
 }
@@ -38,23 +38,53 @@ export const DISCARD_REASONS = [
 export const discardReasonLabel = (value?: string) =>
   DISCARD_REASONS.find(reason => reason.value === value)?.label
 
-export const hasPayment = (order: any): boolean =>
+/** El estado web de una reserva pendiente no implica que exista una transferencia. */
+export function reservaPayment(order: any) {
+  if (order?.webOrder?.paymentMethod !== 'Reserva') return null
+  const total = Math.round(Number(order.totalValue || 0) * 100)
+  const paid = (order.payments || []).reduce((sum: number, p: any) => {
+    if (p.status !== 'PAID' || p.forma_cobro === 'CR') return sum
+    return sum + Math.round(Number(p.monto || 0) * 100)
+  }, 0)
+  const closed = order.webOrder.paymentStatus === 'PAID' || order.settledInIsland === true
+  const full = closed || (total > 0 && paid >= total)
+  const partial = !full && paid > 0
+  const balance = full ? 0 : Math.max(0, total - paid) / 100
+  const cancelled = !!(order.voidedAt || order.productionStage === 'VOID' || order.webOrder.discard?.at)
+  return {
+    paid: (closed ? Math.max(total, paid) : paid) / 100,
+    balance,
+    full,
+    partial,
+    cancelled,
+    canCollect: !cancelled && !full && balance > 0,
+    label: full ? 'Ya pagado' : partial ? 'Abono parcial' : 'Pago pendiente'
+  }
+}
+
+export const hasPayment = (order: any): boolean => {
+  const payment = reservaPayment(order)
+  return !!payment && (payment.full || payment.partial)
+}
+
+// Como en el servidor, cualquier registro impide descartar, incluso crédito o pago en revisión.
+const hasPaymentRecord = (order: any): boolean =>
   (order.payments || []).length > 0 ||
   order.webOrder?.paymentStatus === 'PAID' ||
   order.settledInIsland === true
 
 export function reservaState(order: any): ReservaState {
   if (order.webOrder?.discard?.at) return 'discarded'
-  if (order.status !== 'PENDIENTE_GESTION') return 'managed'
   if (order.voidedAt || order.productionStage === 'VOID') return 'voided'
-  return (order.webOrder?.contactLog || []).length > 0 || hasPayment(order) ? 'contacted' : 'pending'
+  if (order.status !== 'PENDIENTE_GESTION') return 'managed'
+  return (order.webOrder?.contactLog || []).length > 0 || hasPaymentRecord(order) ? 'contacted' : 'pending'
 }
 
 export function canDiscard(order: any): boolean {
   const state = reservaState(order)
   return (
     (state === 'pending' || state === 'contacted') &&
-    !hasPayment(order) &&
+    !hasPaymentRecord(order) &&
     !order.webOrder?.paymentProofUrl &&
     ['PENDING', 'DELAYED'].includes(order.productionStage)
   )
