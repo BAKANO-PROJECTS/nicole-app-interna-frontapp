@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import ClientLinkService from '@/services/client-link.service'
 import { useToast } from '@/composables/useToast'
-import { clientLinkCompletedMessage, clientLinkMessage, clientLinkState, clientLinkUrl, copyText, CLIENT_LINK_LABELS } from '@/utils/clientLink'
+import { clientLinkCompletedMessage, clientLinkMessage, clientLinkState, clientLinkStore, clientLinkUrl, copyText, CLIENT_LINK_LABELS } from '@/utils/clientLink'
 import { whatsappUrl } from '@/utils/payphone'
 import { formatECT } from '@/utils/dateUtils'
 
@@ -80,14 +80,14 @@ const renew = async () => {
 <template>
   <div class="card link-card" :class="state?.toLowerCase()">
     <div class="head">
-      <h2><i class="fa-solid fa-link"></i> Link del cliente</h2>
+      <h2><i class="fa-solid fa-link"></i> Link del cliente · {{ clientLinkStore(order).name }}</h2>
       <span v-if="state" class="state" :class="state.toLowerCase()">{{ CLIENT_LINK_LABELS[state] }}</span>
     </div>
 
     <div class="field">
       <label>Lo planificó el asesor</label>
       <p>
-        {{ link.plannedType === 'delivery' ? 'Entrega a domicilio' : 'Retiro en isla' }}
+        {{ link.plannedType === 'delivery' ? 'Entrega a domicilio' : 'Retiro en tienda' }}
         <template v-if="link.plannedType === 'delivery'"> · envío estimado ${{ Number(link.estimatedDeliveryValue || 0).toFixed(2) }}</template>
       </p>
     </div>
@@ -101,16 +101,16 @@ const renew = async () => {
       <p>{{ fmt(link.completedAt) }}</p>
     </div>
 
-    <div v-if="url" class="link-box">
+    <div v-if="url && state !== 'EXPIRED'" class="link-box">
       <input :value="url" readonly @focus="($event.target as HTMLInputElement).select()" />
       <button type="button" class="icon-btn" title="Copiar link" @click="copy"><i class="fa-regular fa-copy"></i></button>
     </div>
 
     <div class="actions">
-      <button type="button" class="btn-copy-msg" @click="copyMessage">
+      <button type="button" class="btn-copy-msg" :disabled="state === 'EXPIRED'" @click="copyMessage">
         <i class="fa-regular fa-copy"></i> {{ isCompleted ? 'Copiar confirmación' : 'Copiar mensaje' }}
       </button>
-      <button type="button" class="btn-wa" @click="resend">
+      <button type="button" class="btn-wa" :disabled="state === 'EXPIRED'" @click="resend">
         <i class="fa-brands fa-whatsapp"></i> {{ isCompleted ? 'Enviar confirmación' : 'Abrir WhatsApp' }}
       </button>
       <button v-if="!isCompleted" type="button" class="btn-outline" :disabled="isRenewing" @click="renew">
@@ -126,7 +126,7 @@ const renew = async () => {
         <p>{{ deliveryWhen || '—' }}</p>
       </div>
       <div v-if="!isDelivery" class="field">
-        <label>Isla de retiro</label>
+        <label>Punto de retiro</label>
         <p>{{ order.branch || '—' }}</p>
       </div>
       <template v-else>
@@ -144,7 +144,7 @@ const renew = async () => {
           <p>
             <a v-if="order.googleMapsLink" :href="order.googleMapsLink" target="_blank" rel="noopener">Ver en Google Maps</a>
             <span v-else>—</span>
-            <span v-if="typeof link.deliveryKm === 'number'" class="muted"> · {{ link.deliveryKm }} km desde el CDP</span>
+            <span v-if="typeof link.deliveryKm === 'number'" class="muted"> · {{ link.deliveryKm }} km desde la sucursal de origen</span>
           </p>
           <button type="button" class="link-btn" @click="emit('edit-maps-link')"><i class="fa-solid fa-pen"></i> Corregir ubicación</button>
         </div>
