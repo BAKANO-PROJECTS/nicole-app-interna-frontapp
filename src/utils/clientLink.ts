@@ -29,13 +29,30 @@ export const CLIENT_LINK_LABELS: Record<ClientLinkState, string> = {
 /** Texto para la fecha de entrega cuando todavía no la eligió el cliente. */
 export const DATE_PENDING_LABEL = 'Por definir · cliente'
 
-/** URL pública del link. El backend la devuelve al crear; aquí se arma para el detalle. */
+const stores = {
+  nicole: {
+    name: 'Nicole Pastry Arts',
+    url: (import.meta.env.VITE_TIENDA_URL || 'https://nicole.com.ec').replace(/\/+$/, '')
+  },
+  sucree: { name: 'Sucrée', url: 'https://sucree.com.ec' }
+}
+
+/** La marca la determina el pedido, incluso si el asesor maneja ambos catálogos. */
+export function clientLinkStore(order: any) {
+  const source = order?.contificoSource || order?.products?.[0]?.source
+  return source === 'sucree' ? stores.sucree : stores.nicole
+}
+
 export function clientLinkUrl(order: any): string {
   const token = order?.clientLink?.token
   if (!token) return ''
-  if (order?.clientLinkUrl) return order.clientLinkUrl
-  const base = ((import.meta.env.VITE_TIENDA_URL as string | undefined) || 'https://nicole.com.ec').replace(/\/+$/, '')
-  return `${base}/pedido/${token}`
+  return `${clientLinkStore(order).url}/pedido/${token}`
+}
+
+function greeting(order: any): string {
+  // Una venta solo con WhatsApp puede llevar «Cliente 09…» como nombre interno.
+  const name = String(order?.clientLink?.buyer?.name ?? order?.customerName ?? '').trim().split(/\s+/)[0]
+  return `¡Hola${name ? ` ${name}` : ''}! Gracias por tu compra en ${clientLinkStore(order).name}.`
 }
 
 const isShippingLine = (name?: string) => /delivery|env[ií]o/i.test(String(name || ''))
@@ -46,22 +63,21 @@ const isShippingLine = (name?: string) => /delivery|env[ií]o/i.test(String(name
  */
 export function clientLinkMessage(order: any): string {
   const link = order?.clientLink || {}
-  const name = String(link.buyer?.name || order?.customerName || '').trim().split(/\s+/)[0] || ''
   const items = (order?.products || [])
     .filter((p: any) => !isShippingLine(p.name))
     .map((p: any) => `• ${p.quantity} x ${p.name}`)
     .join('\n')
   const what = link.plannedType === 'delivery' ? 'la dirección de entrega (con el pin en el mapa)' : 'la tienda donde lo retiras'
   return [
-    `¡Hola ${name}! Gracias por tu compra en Nicole Pastry Arts 💜`,
+    greeting(order),
     '',
-    `Recibimos tu pago de $${Number(order?.totalValue || 0).toFixed(2)}:`,
+    `Total de tu pedido: $${Number(order?.totalValue || 0).toFixed(2)}`,
     items,
     '',
     `Ahora completa en este link ${what}, la fecha y hora, y tus datos si necesitas factura:`,
     clientLinkUrl(order),
     '',
-    'Entregamos de 11h00 a 19h00, también hoy mismo si faltan al menos 2 horas. El link vence en 7 días.'
+    'Consulta los horarios disponibles en el enlace. El enlace vence en 7 días.'
   ].join('\n')
 }
 
@@ -70,8 +86,6 @@ export function clientLinkMessage(order: any): string {
  * el mismo link para que revise su pedido cuando quiera.
  */
 export function clientLinkCompletedMessage(order: any): string {
-  const link = order?.clientLink || {}
-  const name = String(link.buyer?.name || order?.customerName || '').trim().split(/\s+/)[0] || ''
   const day = order?.deliveryDate
     ? parseECTDate(order.deliveryDate).toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' })
     : ''
@@ -80,7 +94,7 @@ export function clientLinkCompletedMessage(order: any): string {
     ? `🛵 Entrega en ${order?.deliveryAddress || 'la dirección que nos diste'}`
     : `📍 Retiro en ${order?.branch || 'la tienda que elegiste'}`
   return [
-    `¡Hola ${name}! Gracias por tu compra en Nicole Pastry Arts 💜`,
+    greeting(order),
     '',
     'Tu pedido quedó agendado:',
     ...(when ? [`📅 ${when}`] : []),
