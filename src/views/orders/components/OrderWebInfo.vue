@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { reservaPayment } from '@/utils/reserva'
 import type { WebOrderInfo } from '@/types/order'
 import WebPaymentProof from './WebPaymentProof.vue'
 
@@ -16,6 +17,7 @@ const emit = defineEmits<{
   (e: 'updated'): void
 }>()
 
+const reservation = computed(() => reservaPayment({ ...props.order, webOrder: props.webOrder }))
 const isPending = computed(() => props.status === 'PENDIENTE_GESTION')
 const isManaged = computed(() => props.status === 'GESTIONADO')
 
@@ -32,8 +34,13 @@ const isPayphonePaid = computed(
 
 const payment = computed(() => {
   const method = props.webOrder.paymentMethod || '—'
+  if (reservation.value) {
+    const { cancelled, label, full } = reservation.value
+    if (cancelled) return { label: 'Reserva anulada', class: '' }
+    return { label: `Reserva · ${label}`, class: full ? 'paid' : 'verify' }
+  }
   if (props.webOrder.paymentStatus === 'PAID') return { label: `${method} · Pagado`, class: 'paid' }
-  if (props.webOrder.paymentStatus === 'PENDING_VERIFICATION') return { label: `${method} · Por verificar`, class: 'verify' }
+  if (method === 'Transferencia' && props.webOrder.paymentStatus === 'PENDING_VERIFICATION') return { label: `${method} · Por verificar`, class: 'verify' }
   return { label: method, class: '' }
 })
 
@@ -52,7 +59,8 @@ const formatDateTime = (value?: string) => {
   <div class="card web-card" :class="{ pending: isPending }">
     <div class="web-card-head">
       <h2><i class="fas fa-shopping-bag"></i> Pedido de la tienda online</h2>
-      <span v-if="isPending" class="state-badge pending">Pendiente de gestionar</span>
+      <span v-if="reservation?.cancelled" class="state-badge">Anulada</span>
+      <span v-else-if="isPending" class="state-badge pending">Pendiente de gestionar</span>
       <span v-else-if="isManaged" class="state-badge managed">Gestionado</span>
     </div>
 
@@ -94,7 +102,7 @@ const formatDateTime = (value?: string) => {
       <p>{{ formatDateTime(webOrder.receivedAt) }}</p>
     </div>
 
-    <p class="hint">
+    <p v-if="!reservation && isPending" class="hint">
       <i class="fas fa-info-circle"></i>
       Para facturar y enviar a producción, gestiónalo como cualquier otro pedido
       (revisa productos y datos de factura). Cuando termines, márcalo como gestionado.
@@ -104,7 +112,7 @@ const formatDateTime = (value?: string) => {
       <i class="fas" :class="isSaving ? 'fa-spinner fa-spin' : 'fa-check'"></i>
       Marcar como gestionado
     </button>
-    <p v-else-if="isManaged" class="managed-note">
+    <p v-else-if="isManaged && !reservation?.cancelled" class="managed-note">
       <i class="fas fa-check-circle"></i>
       Gestionado{{ webOrder.managedBy ? ` por ${webOrder.managedBy}` : '' }}{{ webOrder.managedAt ? ` · ${formatDateTime(webOrder.managedAt)}` : '' }}
     </p>
