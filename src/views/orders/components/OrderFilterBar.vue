@@ -60,7 +60,7 @@ const emit = defineEmits<{
         <span class="section-label">Tienda online</span>
         <router-link class="nav-pill pill-web" :to="{ name: 'reservas' }">
           <i class="fas fa-calendar-check"></i>
-          <span class="pill-text">Reservas sin pago</span>
+          <span class="pill-text">Reservas</span>
         </router-link>
         <button
           class="nav-pill pill-web"
