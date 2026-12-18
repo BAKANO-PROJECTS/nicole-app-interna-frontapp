@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import DeliveryManagedButton from './DeliveryManagedButton.vue'
 import { parseECTDate } from '@/utils/dateUtils'
 import { clientLinkMessage, clientLinkState, copyText } from '@/utils/clientLink'
+import { reservaPayment } from '@/utils/reserva'
 import { useToast } from '@/composables/useToast'
 
 /**
@@ -103,9 +104,11 @@ const invoice = computed<{ label: string; tone: string }>(() => {
   return { label: 'Sin factura', tone: 'muted' }
 })
 
+const reservation = computed(() => reservaPayment(o.value))
 const paymentKey = computed(() => {
+  if (reservation.value) return reservation.value.full ? 'paid' : reservation.value.partial ? 'partial' : 'pending'
   if (o.value.settledInIsland) return 'paid'
-  if (o.value.webOrder?.paymentStatus === 'PENDING_VERIFICATION') return 'verify'
+  if (o.value.webOrder?.paymentMethod === 'Transferencia' && o.value.webOrder.paymentStatus === 'PENDING_VERIFICATION') return 'verify'
   const paid = (o.value.payments || []).reduce((sum: number, p: any) => sum + (p.monto || 0), 0)
   const total = o.value.totalValue || 0
   if (paid >= total - 0.05) return 'paid'
@@ -115,7 +118,7 @@ const paymentKey = computed(() => {
 
 const payment = computed(() => {
   switch (paymentKey.value) {
-    case 'paid': return { label: 'Pagado', tone: 'ok' }
+    case 'paid': return { label: reservation.value?.label || 'Pagado', tone: 'ok' }
     case 'partial': return { label: 'Abono parcial', tone: 'warn' }
     case 'verify': return { label: 'Transferencia por verificar', tone: 'warn' }
     default: return { label: 'Pago pendiente', tone: 'danger' }
@@ -219,7 +222,7 @@ const canReturn = computed(() => ['SENT', 'PARTIAL', 'PROBLEM'].includes(o.value
     <div class="chips">
       <span class="chip strong" :class="`t-${status.tone}`"><i class="fa-solid" :class="status.icon"></i>{{ status.label }}</span>
       <span class="chip" :class="`t-${invoice.tone}`">{{ invoice.label }}</span>
-      <span class="chip" :class="`t-${payment.tone}`">{{ payment.label }}</span>
+      <span v-if="!reservation?.cancelled" class="chip" :class="`t-${payment.tone}`">{{ payment.label }}</span>
     </div>
 
     <!-- Cuándo y dónde -->
@@ -266,6 +269,7 @@ const canReturn = computed(() => ['SENT', 'PARTIAL', 'PROBLEM'].includes(o.value
       </button>
 
       <button
+        v-if="reservation?.canCollect !== false"
         type="button"
         class="quick"
         :class="{ ok: paymentKey === 'paid', warn: paymentKey === 'partial' }"
@@ -290,7 +294,7 @@ const canReturn = computed(() => ['SENT', 'PARTIAL', 'PROBLEM'].includes(o.value
         </button>
         <Transition name="pop">
           <div v-if="menuOpen" class="menu" role="menu">
-            <button type="button" role="menuitem" @click="run(() => emit('payment'))">
+            <button v-if="reservation?.canCollect !== false" type="button" role="menuitem" @click="run(() => emit('payment'))">
               <i class="fa-solid fa-dollar-sign"></i> Registrar cobro
             </button>
             <button v-if="showInvoiceEdit" type="button" role="menuitem" @click="run(() => emit('invoice-edit'))">
