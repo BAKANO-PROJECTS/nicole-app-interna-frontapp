@@ -400,8 +400,8 @@ const onRucInput = () => {
 
         <div class="form-group">
           <label class="required-label">Valor de Envío ($)</label>
-          <input type="number" v-model.number="props.modelValue.deliveryValue" min="0" step="0.25" placeholder="0.00" />
-          <small class="hint">Se agrega solo al carrito como "Delivery" (IVA incluido). No hace falta agregarlo aparte.</small>
+          <input type="number" v-model.number="props.modelValue.deliveryValue" :min="props.isEditMode ? 0 : 0.01" step="0.01" placeholder="0.00" />
+          <small class="hint">El envío es obligatorio y se agrega al carrito como "Delivery" con IVA incluido.</small>
         </div>
       </template>
 
