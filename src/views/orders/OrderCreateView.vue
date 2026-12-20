@@ -225,6 +225,18 @@ const onCartSubmit = () => {
   if (hasDeliveryProduct && formData.deliveryType !== 'delivery') {
     formData.deliveryType = 'delivery'
   }
+  const legacyFreeDelivery = isEditMode.value && originalOrder.value?.deliveryType === 'delivery' && !Number(originalOrder.value.deliveryValue)
+  if (formData.deliveryType === 'delivery' && !legacyFreeDelivery) {
+    const fee = Math.round(Number(formData.deliveryValue) * 100)
+    if (!Number.isSafeInteger(fee) || fee < 1 || !hasDeliveryProduct || Math.round(hasDeliveryProduct.price * 100) !== fee) {
+      showError('Ingresa un envío mayor a $0 y verifica que aparezca en el carrito.')
+      return
+    }
+    if (formData.isGlobalCourtesy || hasDeliveryProduct.isCourtesy) {
+      showError('El envío se cobra siempre. Marca la cortesía solo en los productos.')
+      return
+    }
+  }
   if (formData.deliveryType === 'delivery' && !isClientLinkPendingEdit.value) {
     if (!formData.deliveryAddress) { showError("Dirección de entrega es obligatoria para Delivery"); return; }
     if (!isWebOrderEdit.value) {
