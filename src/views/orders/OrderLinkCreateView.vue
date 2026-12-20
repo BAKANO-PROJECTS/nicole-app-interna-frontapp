@@ -248,7 +248,8 @@ const paymentReady = computed(() => {
 // El envío se agrega de forma asíncrona en la cuenta de la marca elegida.
 const deliveryReady = computed(() => {
   const amount = isDelivery.value ? Number(estimatedDeliveryValue.value || 0) : 0
-  if (!amount) return !deliveryLine.value
+  if (!isDelivery.value) return !deliveryLine.value
+  if (!Number.isFinite(amount) || amount < 0.01 || formData.isGlobalCourtesy || deliveryLine.value?.isCourtesy) return false
   return deliveryLine.value?.price === Number(amount.toFixed(2))
 })
 
@@ -259,7 +260,7 @@ const steps = computed(() => [
     label: isDelivery.value ? 'Entrega a domicilio' : 'Retiro en tienda',
     done: deliveryReady.value,
     detail: isDelivery.value
-      ? Number(estimatedDeliveryValue.value) > 0 ? `Envío ${money(Number(estimatedDeliveryValue.value))}` : 'Sin envío (gratis)'
+      ? Number(estimatedDeliveryValue.value) > 0 ? `Envío ${money(Number(estimatedDeliveryValue.value))}` : 'Falta ingresar el envío'
       : 'El cliente elige el punto de retiro'
   },
   {
@@ -278,7 +279,7 @@ const validate = (): string | null => {
   if (cart.value.length === 0) return 'Agrega al menos un producto.'
   if (!productLines.value.length) return 'El pedido solo tiene envío: agrega los productos.'
   if (cart.value.some(item => (item.source || 'nicole') !== activeCartSource.value)) return 'Cada marca necesita su propio pedido.'
-  if (!deliveryReady.value) return 'Revisa el valor del envío antes de generar el enlace.'
+  if (!deliveryReady.value) return 'Ingresa un envío mayor a $0 y sin cortesía antes de generar el enlace.'
   if (!phoneValid.value) return 'Escribe el WhatsApp del cliente (09XXXXXXXX): ahí le llega el link.'
   if (customerEmail.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.value.trim())) return 'El correo no es válido.'
 
@@ -311,16 +312,6 @@ const submit = async () => {
   }
 
   const envio = Number(estimatedDeliveryValue.value || 0)
-  if (isDelivery.value && !(envio > 0)) {
-    const ok = await dialog.confirm('No pusiste valor de envío. ¿El envío va gratis para este cliente?', {
-      title: 'Envío en $0',
-      confirmLabel: 'Sí, envío gratis',
-      cancelLabel: 'Poner envío',
-      variant: 'warning'
-    })
-    if (!ok) return
-  }
-
   const typeLine = isDelivery.value
     ? `Entrega a domicilio · envío estimado $${envio.toFixed(2)}`
     : 'Retiro en tienda (el cliente elige el punto)'
@@ -519,9 +510,9 @@ onMounted(async () => {
             <label for="cl-envio">Envío que cobraste</label>
             <div class="money-input">
               <span>$</span>
-              <input id="cl-envio" v-model.number="estimatedDeliveryValue" type="number" min="0" step="0.25" inputmode="decimal" placeholder="4.50" />
+              <input id="cl-envio" v-model.number="estimatedDeliveryValue" type="number" min="0.01" step="0.01" required inputmode="decimal" placeholder="4.50" />
             </div>
-            <small class="hint">Es un estimado. Si el recorrido real cuesta distinto, la diferencia la asume la tienda.</small>
+            <small class="hint">{{ formData.isGlobalCourtesy ? 'Para cobrar el envío, marca la cortesía solo en los productos.' : 'El envío es obligatorio. Si el recorrido cuesta más, la tienda asume la diferencia.' }}</small>
           </div>
         </section>
 
