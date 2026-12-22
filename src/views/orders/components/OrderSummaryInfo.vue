@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { formatECT, parseECTDate } from '@/utils/dateUtils'
-import { DATE_PENDING_LABEL } from '@/utils/clientLink'
+import OrderSummaryStats from './OrderSummaryStats.vue'
 
 const emit = defineEmits(['edit-branch', 'edit-exit-point', 'edit-address', 'edit-maps-link'])
 
@@ -10,35 +9,6 @@ const props = defineProps({
     type: Object,
     required: true,
   }
-})
-
-const displayDate = computed(() => {
-  if (!props.order.deliveryDate) return props.order.clientLink?.token ? DATE_PENDING_LABEL : 'N/A'
-
-  const date = parseECTDate(props.order.deliveryDate)
-  const isMidnight = date.getHours() === 0 && date.getMinutes() === 0
-
-  // Use formatECT for the date part (DD/MMM/YYYY)
-  const datePart = formatECT(props.order.deliveryDate, false)
-
-  // 1. Explicit deliveryTime takes priority (e.g. "12:30")
-  if (props.order.deliveryTime && props.order.deliveryTime.includes(':')) {
-    return `${datePart} ${props.order.deliveryTime}`
-  }
-
-  // 2. If no deliveryTime but the date has a specific time (not 00:00), show it
-  if (!isMidnight) {
-    const timeOpts: Intl.DateTimeFormatOptions = {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    }
-    const timePart = new Intl.DateTimeFormat('es-EC', timeOpts).format(date)
-    return `${datePart} ${timePart.toUpperCase()}`
-  }
-
-  // 3. Just the date for midnight orders
-  return datePart
 })
 
 const isDelivery = computed(() => props.order.deliveryType === 'delivery')
@@ -52,34 +22,7 @@ const deliveryBadgeClass = computed(() => ({
 
 <template>
   <div class="order-summary-container">
-    <div class="main-stats">
-      <div class="stat-card primary">
-        <span class="label">Pedido</span>
-        <span class="value">#{{ order._id.substr(-6).toUpperCase() }}</span>
-      </div>
-      <div class="stat-card">
-        <span class="label">Fecha Entrega</span>
-        <span class="value">{{ displayDate }}</span>
-      </div>
-      <div class="stat-card">
-        <span class="label">Facturación</span>
-        <span class="badge" :class="order.invoiceStatus || 'NONE'">
-          {{ order.invoiceStatus || 'No Requiere' }}
-        </span>
-      </div>
-      <div class="stat-card">
-        <span class="label">Responsable Original</span>
-        <span class="value">{{ order.createdBy || order.responsible }}</span>
-      </div>
-      <div v-if="order.sellerName" class="stat-card">
-        <span class="label">Vendedor (comisión)</span>
-        <span class="value">{{ order.sellerName }}</span>
-      </div>
-      <div v-if="order.updatedBy && order.updatedBy !== (order.createdBy || order.responsible)" class="stat-card highlight">
-        <span class="label">Última Edición</span>
-        <span class="value">{{ order.updatedBy }}</span>
-      </div>
-    </div>
+    <OrderSummaryStats :order="order" />
 
     <div class="delivery-highlight" :class="{ 'is-delivery': isDelivery }">
       <div class="highlight-header">
@@ -164,53 +107,6 @@ const deliveryBadgeClass = computed(() => ({
   gap: 1rem;
   margin-bottom: 1.5rem;
   width: 100%;
-}
-
-.main-stats {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.75rem;
-
-  @media (min-width: 768px) {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
-.stat-card {
-  background: white;
-  padding: 1rem;
-  border-radius: 12px;
-  border: 1px solid $border-light;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-
-  &.primary {
-    border-left: 4px solid $NICOLE-PURPLE;
-  }
-
-  &.highlight {
-    background: #f0f9ff;
-    border-color: #bae6fd;
-    .label { color: #0369a1; }
-    .value { color: #0c4a6e; }
-  }
-
-  .label {
-    font-size: 0.65rem;
-    color: $text-light;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-
-  .value {
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: $text-dark;
-    font-family: $font-principal;
-  }
 }
 
 .delivery-highlight {
@@ -364,35 +260,6 @@ const deliveryBadgeClass = computed(() => ({
   i {
     font-size: 0.6rem !important;
     margin: 0 !important;
-  }
-}
-
-.badge {
-  padding: 0.25rem 0.6rem;
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  width: fit-content;
-
-  &.PENDING {
-    background: #fff7ed;
-    color: #c2410c;
-  }
-
-  &.PROCESSED {
-    background: #f0fdf4;
-    color: #15803d;
-  }
-
-  &.ERROR {
-    background: #fef2f2;
-    color: #b91c1c;
-  }
-
-  &.NONE {
-    background: $gray-100;
-    color: #64748b;
   }
 }
 </style>
