@@ -1,4 +1,4 @@
-import { parseECTDate } from '@/utils/dateUtils'
+import { deliveryMessage, deliverySchedule, isShippingLine } from './orderDelivery'
 
 /**
  * Estado visible del link de gestión de entrega de un pedido (contrato v8).
@@ -55,8 +55,6 @@ function greeting(order: any): string {
   return `¡Hola${name ? ` ${name}` : ''}! Gracias por tu compra en ${clientLinkStore(order).name}.`
 }
 
-const isShippingLine = (name?: string) => /delivery|env[ií]o/i.test(String(name || ''))
-
 /**
  * Mensaje para pegar en WhatsApp. Mismo texto que arma el backend al crear la
  * venta (`clientWhatsappMessage`), para reenviarlo desde el detalle del pedido.
@@ -72,6 +70,7 @@ export function clientLinkMessage(order: any): string {
     greeting(order),
     '',
     `Total de tu pedido: $${Number(order?.totalValue || 0).toFixed(2)}`,
+    ...deliveryMessage(order, true),
     items,
     '',
     `Ahora completa en este link ${what}, la fecha y hora, y tus datos si necesitas factura:`,
@@ -86,10 +85,7 @@ export function clientLinkMessage(order: any): string {
  * el mismo link para que revise su pedido cuando quiera.
  */
 export function clientLinkCompletedMessage(order: any): string {
-  const day = order?.deliveryDate
-    ? parseECTDate(order.deliveryDate).toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' })
-    : ''
-  const when = [day, order?.deliveryTime?.replace(':', 'h')].filter(Boolean).join(', ')
+  const when = deliverySchedule(order, true)
   const where = order?.deliveryType === 'delivery'
     ? `🛵 Entrega en ${order?.deliveryAddress || 'la dirección que nos diste'}`
     : `📍 Retiro en ${order?.branch || 'la tienda que elegiste'}`
@@ -98,6 +94,7 @@ export function clientLinkCompletedMessage(order: any): string {
     '',
     'Tu pedido quedó agendado:',
     ...(when ? [`📅 ${when}`] : []),
+    ...deliveryMessage(order),
     where,
     '',
     'En este link puedes revisar tu pedido cuando quieras:',
