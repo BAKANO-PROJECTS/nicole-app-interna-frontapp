@@ -41,6 +41,9 @@ const {
   customDate,
   customEndDate,
   searchQuery,
+  searchAllDates,
+  canSearchAllDates,
+  submitSearch,
   brand,
   deliveryFilter,
   showDatePicker,
@@ -62,7 +65,14 @@ const {
   executeBatchRetry
 } = useBatchOrders(orders, fetchOrders)
 
-watch(deliveryFilter, () => selectedOrderIds.value.clear())
+watch([deliveryFilter, searchQuery, searchAllDates, brand, dateType, filterMode, customDate, customEndDate],
+  () => selectedOrderIds.value.clear())
+
+const searchInput = ref<HTMLInputElement>()
+function clearSearch() {
+  searchQuery.value = ''
+  searchInput.value?.focus()
+}
 
 function updateDelivery(id: string, managed: boolean) {
   const order = orders.value.find(item => item._id === id)
@@ -446,13 +456,11 @@ onUnmounted(() => {
         v-model:brand="brand"
         v-model:custom-date="customDate"
         v-model:custom-end-date="customEndDate"
-        v-model:search-query="searchQuery"
         :show-date-picker="showDatePicker"
         :show-select-all="(filterMode === 'invoiceError' || filterMode === 'unbilled') && orders.length > 0"
         :is-select-all-active="selectedOrderIds.size === orders.length && orders.length > 0"
         :web-pending-count="webPendingCount"
         :client-link-pending-count="clientLinkPendingCount"
-        @search="fetchOrders"
         @toggle-select-all="toggleSelectAll(orders)"
         @export-production="handleExportProductionClick"
         @export-dispatch="handleExportDispatch"
@@ -469,9 +477,31 @@ onUnmounted(() => {
         </button>
         <div class="topbar-title">
           <h1>Lista de Pedidos</h1>
-          <p v-if="!isLoading && orders.length > 0">{{ orders.length }} pedidos</p>
-          <p v-else-if="isLoading">Cargando...</p>
-          <p v-else>Sin resultados</p>
+          <p role="status">
+            <template v-if="isLoading">Cargando…</template>
+            <template v-else-if="orders.length">{{ orders.length }} {{ orders.length === 1 ? 'pedido' : 'pedidos' }}</template>
+            <template v-else>Sin resultados</template>
+          </p>
+        </div>
+        <div class="order-search" role="search">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" stroke-linecap="round" />
+          </svg>
+          <input
+            ref="searchInput"
+            v-model="searchQuery"
+            type="search"
+            enterkeyhint="search"
+            autocomplete="off"
+            aria-label="Buscar pedidos por nombre, teléfono, RUC o correo"
+            placeholder="Nombre, teléfono, RUC o correo"
+            @keydown.enter.prevent="submitSearch"
+            @keydown.esc.prevent="clearSearch"
+          />
+          <button v-if="searchQuery" type="button" aria-label="Limpiar búsqueda" @click="clearSearch">
+            <span aria-hidden="true">×</span>
+          </button>
         </div>
         <router-link :to="{ name: 'create-link-order' }" class="btn-link-sale" title="Cobra y envía el link al cliente">
           <i class="fas fa-link"></i>
@@ -482,7 +512,13 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <DeliveryFilterBar v-model="deliveryFilter" />
+      <div class="order-filters">
+        <DeliveryFilterBar v-model="deliveryFilter" />
+        <label v-if="canSearchAllDates">
+          <input v-model="searchAllDates" type="checkbox" />
+          Buscar en todas las fechas
+        </label>
+      </div>
 
       <!-- Pedidos de la tienda online por gestionar -->
       <div v-if="webPendingCount > 0 && filterMode !== 'webPending'" class="web-pending-banner">
@@ -627,7 +663,8 @@ onUnmounted(() => {
       <!-- Empty State -->
       <div v-else class="empty-state">
         <i class="fas fa-box-open"></i>
-        <p>No se encontraron pedidos.</p>
+        <p v-if="searchQuery.trim()">Ningún pedido coincide con la búsqueda y los filtros seleccionados.</p>
+        <p v-else>No se encontraron pedidos.</p>
       </div>
 
     </div>
@@ -853,8 +890,91 @@ onUnmounted(() => {
 }
 
 /* ── Top bar ───────────────────────────────────────────── */
-.topbar {
+.order-filters {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+
+  label {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 0.5rem;
+    color: $NICOLE-PURPLE;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  input { width: 18px; height: 18px; accent-color: $NICOLE-PURPLE; }
+
+  @media (max-width: 699px) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.order-search {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 2 1 300px;
+  max-width: 540px;
+  min-height: 44px;
+  padding-left: 0.875rem;
+  gap: 0.625rem;
+  border: 1px solid #cfc3d2;
+  border-radius: 10px;
+  background: #fcfafc;
+  color: $NICOLE-PURPLE;
+
+  &:focus-within {
+    background: white;
+    border-color: $NICOLE-PURPLE;
+    box-shadow: 0 0 0 3px rgba($NICOLE-PURPLE, 0.12);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #1e293b;
+    font: inherit;
+    font-size: 1rem;
+    &:focus { box-shadow: none; }
+    &::placeholder { color: #645c6a; }
+    &::-webkit-search-cancel-button { display: none; }
+  }
+
+  button {
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 1.45rem;
+    &:hover, &:focus-visible { background: rgba($NICOLE-PURPLE, 0.1); }
+  }
+
+  @container (max-width: 750px) {
+    flex: 1 0 100%;
+    max-width: none;
+    box-sizing: border-box;
+    order: 1;
+  }
+}
+
+.topbar {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
   background: white;
@@ -862,6 +982,11 @@ onUnmounted(() => {
   border-radius: 14px;
   padding: 0.9rem 1.25rem;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+
+  @media (max-width: 520px) {
+    gap: 0.625rem;
+    padding: 0.75rem;
+  }
 
   .btn-menu {
     width: 38px;
@@ -885,7 +1010,8 @@ onUnmounted(() => {
   }
 
   .topbar-title {
-    flex: 1;
+    flex: 1 1 min-content;
+    @media (min-width: 521px) { flex-basis: max-content; }
 
     h1 {
       margin: 0;
@@ -896,14 +1022,14 @@ onUnmounted(() => {
       letter-spacing: -0.3px;
 
       @media (max-width: 520px) {
-        font-size: 1.25rem;
+        font-size: clamp(1.05rem, 5vw, 1.25rem);
       }
     }
 
     p {
       margin: 0;
       font-size: 0.8rem;
-      color: #94a3b8;
+      color: #64748b;
       font-weight: 500;
     }
   }
@@ -926,6 +1052,9 @@ onUnmounted(() => {
     &:hover { background: #6a1f5e; }
 
     @media (max-width: 520px) {
+      justify-content: center;
+      width: 38px;
+      padding: 0;
       span { display: none; }
     }
   }

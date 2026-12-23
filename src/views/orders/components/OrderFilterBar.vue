@@ -5,13 +5,12 @@ export type FilterMode = 'today' | 'yesterday' | 'tomorrow' | 'all' | 'custom' |
 export type DateType = 'deliveryDate' | 'createdAt'
 export type BrandFilter = 'all' | 'nicole' | 'sucree'
 
-const props = defineProps<{
+defineProps<{
   filterMode: FilterMode
   dateType: DateType
   brand: BrandFilter
   customDate: string
   customEndDate: string
-  searchQuery: string
   showDatePicker: boolean
   showSelectAll: boolean
   isSelectAllActive: boolean
@@ -27,8 +26,6 @@ const emit = defineEmits<{
   (e: 'update:brand', value: BrandFilter): void
   (e: 'update:customDate', value: string): void
   (e: 'update:customEndDate', value: string): void
-  (e: 'update:searchQuery', value: string): void
-  (e: 'search'): void
   (e: 'toggle-select-all'): void
   (e: 'export-production'): void
   (e: 'export-dispatch'): void
@@ -40,20 +37,6 @@ const emit = defineEmits<{
 
     <!-- TOP group -->
     <div class="nav-top">
-
-      <!-- Search -->
-      <div class="nav-section">
-        <div class="search-wrapper">
-          <i class="fas fa-search"></i>
-          <input
-            type="text"
-            :value="searchQuery"
-            @input="emit('update:searchQuery', ($event.target as HTMLInputElement).value)"
-            placeholder="Buscar por nombre, RUC..."
-            @keyup.enter="emit('search')"
-          />
-        </div>
-      </div>
 
       <!-- Tienda online -->
       <div class="nav-section">
@@ -233,40 +216,6 @@ const emit = defineEmits<{
   color: #94a3b8;
   padding: 0 0.2rem;
   margin-bottom: 0.15rem;
-}
-
-.search-wrapper {
-  position: relative;
-
-  i {
-    position: absolute;
-    left: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: #94a3b8;
-    font-size: 0.8rem;
-    pointer-events: none;
-  }
-
-  input {
-    width: 100%;
-    padding: 0.55rem 0.8rem 0.55rem 2rem;
-    border-radius: 9px;
-    border: 1px solid #e2e8f0;
-    background: #f8fafc;
-    font-size: 0.88rem;
-    outline: none;
-    transition: all 0.2s;
-    box-sizing: border-box;
-
-    &:focus {
-      background: white;
-      border-color: $NICOLE-PURPLE;
-      box-shadow: 0 0 0 3px rgba($NICOLE-PURPLE, 0.12);
-    }
-
-    &::placeholder { color: #94a3b8; }
-  }
 }
 
 .nav-pills {

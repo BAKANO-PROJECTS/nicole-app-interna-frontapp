@@ -1,4 +1,4 @@
-import { ref, watch, computed } from 'vue'
+import { ref, watch, computed, onScopeDispose } from 'vue'
 import OrderService from '@/services/order.service'
 import { getECTTodayString, getECTNow } from '@/utils/dateUtils'
 import { useToast } from '@/composables/useToast'
@@ -22,6 +22,12 @@ export function useOrderFilters() {
   // Fin del rango de fechas; vacío = filtrar solo el día de customDate
   const customEndDate = ref('')
   const searchQuery = ref('')
+  const searchTerm = computed(() => searchQuery.value.trim())
+  const searchAllDates = ref(false)
+  const canSearchAllDates = computed(() => !!searchTerm.value && (
+    showDatePicker.value ? !!customDate.value : ['today', 'yesterday', 'tomorrow'].includes(filterMode.value)
+  ))
+  const ignoreDates = computed(() => !!searchTerm.value && searchAllDates.value)
   const deliveryFilter = ref<DeliveryFilter>('')
   const brand = ref<BrandFilter>('all')
 
@@ -54,7 +60,10 @@ export function useOrderFilters() {
   })
 
   let requestId = 0
-  const fetchOrders = async () => {
+  let searchTimeout: ReturnType<typeof setTimeout> | undefined
+  const loadOrders = async (refreshCounts: boolean) => {
+    clearTimeout(searchTimeout)
+    searchTimeout = undefined
     const current = ++requestId
     isLoading.value = true
     try {
@@ -66,12 +75,8 @@ export function useOrderFilters() {
 
       if (deliveryFilter.value) filters.deliveryManaged = deliveryFilter.value
 
-      // 1. Search filter
-      if (searchQuery.value) {
-        filters.search = searchQuery.value
-      }
+      if (searchTerm.value) filters.search = searchTerm.value
 
-      // 2. Date filters logic — skip date filters when searching globally
       const today = getECTNow()
       const todayStr = getECTTodayString()
 
@@ -90,8 +95,7 @@ export function useOrderFilters() {
       } else if (filterMode.value === 'returns') {
         filters.dispatchStatus = 'RETURNED'
         applyCustomRange(filters)
-      } else if (!searchQuery.value) {
-        // Only apply date filters when not searching
+      } else if (!ignoreDates.value) {
         if (filterMode.value === 'today') {
           filters.startDate = todayStr
           filters.endDate = todayStr
@@ -110,10 +114,11 @@ export function useOrderFilters() {
           filters.endDate = customEndDate.value || customDate.value
         }
       }
-      // When searchQuery is set in non-status modes, no date filter is applied (global search)
 
-      fetchWebPendingCount()
-      fetchClientLinkPendingCount()
+      if (refreshCounts) {
+        fetchWebPendingCount()
+        fetchClientLinkPendingCount()
+      }
       const data = await OrderService.getOrders(filters)
       if (current === requestId) orders.value = data
     } catch (error) {
@@ -133,31 +138,39 @@ export function useOrderFilters() {
 
   // Rango opcional en los modos de estado especial (fecha única si no hay fin)
   const applyCustomRange = (filters: any) => {
-    if (!searchQuery.value && customDate.value) {
+    if (!ignoreDates.value && customDate.value) {
       filters.startDate = customDate.value
       filters.endDate = customEndDate.value || customDate.value
     }
   }
 
-  // Reactivity
-  watch([filterMode, customDate, customEndDate, dateType, brand, deliveryFilter], () => {
-    // Logic for clearing 'customDate' when switching modes could be here,
-    // but typically we might want to persist if the user comes back.
-    // However, if switching To 'today', customDate is ignored anyway.
+  const fetchOrders = () => loadOrders(true)
+  const submitSearch = () => {
+    if (searchTimeout !== undefined) return loadOrders(false)
+  }
 
-    // Safety check: don't fetch if custom is empty
-    if (filterMode.value === 'custom' && !customDate.value) return
+  // Al elegir otro período o borrar la búsqueda, volver al rango del panel.
+  watch([filterMode, customDate, customEndDate, dateType, () => !!searchTerm.value], () => {
+    searchAllDates.value = false
+  }, { flush: 'sync' })
 
-    fetchOrders()
-  })
+  watch([searchTerm, searchAllDates, filterMode, customDate, customEndDate, dateType, brand, deliveryFilter],
+    ([term], [previousTerm]) => {
+      if (term && term !== previousTerm) {
+        // Ignorar respuestas anteriores incluso mientras se sigue escribiendo.
+        ++requestId
+        clearTimeout(searchTimeout)
+        isLoading.value = true
+        searchTimeout = setTimeout(submitSearch, 300)
+        return
+      }
+      if (!term && !previousTerm && filterMode.value === 'custom' && !customDate.value) return
+      loadOrders(term === previousTerm && !term)
+    })
 
-  // Debounced search
-  let searchTimeout: any = null
-  watch(searchQuery, () => {
+  onScopeDispose(() => {
     clearTimeout(searchTimeout)
-    searchTimeout = setTimeout(() => {
-      fetchOrders()
-    }, 500)
+    ++requestId
   })
 
   return {
@@ -168,6 +181,9 @@ export function useOrderFilters() {
     customDate,
     customEndDate,
     searchQuery,
+    searchAllDates,
+    canSearchAllDates,
+    submitSearch,
     brand,
     deliveryFilter,
     showDatePicker,
