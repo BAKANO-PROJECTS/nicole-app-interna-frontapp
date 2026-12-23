@@ -1,58 +1,42 @@
-import { clearSession } from '@/composables/useLogout';
-import { ref, readonly } from 'vue';
-import { useRouter } from 'vue-router';
+import { clearSession, getUserInfo } from '@/composables/useLogout'
+import type { User } from '@/types/user'
 
-// Global state
-const isSessionExpired = ref(false);
-const countdown = ref(5);
-let intervalId: number | null = null;
+const orderKey = 'expired-session-order'
+let redirecting = false
 
-export function useSessionExpired() {
-  const router = useRouter();
+// Los 401 pueden llegar juntos o pertenecer a una sesión anterior de otra pestaña.
+export function expireSession(authorization: unknown) {
+  if (redirecting || window.location.pathname === '/login') return
+  const token = localStorage.getItem('access_token')
+  if (token && authorization !== `Bearer ${token}`) return
 
-  const startCountdown = () => {
-    if (intervalId) return; // Already running
+  redirecting = true
+  const orderId = /^\/orders\/([a-f0-9]{24})\/?$/i.exec(window.location.pathname)?.[1]
+  const userId = getUserInfo<User>()?._id
+  clearSession()
 
-    countdown.value = 5;
-    intervalId = window.setInterval(() => {
-      countdown.value--;
-      if (countdown.value <= 0) {
-        logoutAndRedirect();
-      }
-    }, 1000);
-  };
-
-  const logoutAndRedirect = () => {
-    stopCountdown();
-    clearSession();
-    isSessionExpired.value = false;
-
-    // Redirect logic
-    // We can use window.location to force full reload and clear state
-    window.location.href = '/login';
-  };
-
-  const stopCountdown = () => {
-    if (intervalId) {
-      clearInterval(intervalId);
-      intervalId = null;
+  try {
+    sessionStorage.removeItem(orderKey)
+    if (orderId && userId) {
+      sessionStorage.setItem(orderKey, JSON.stringify({ orderId, userId }))
     }
-  };
+  } catch {
+    // El cierre también funciona cuando el navegador restringe sessionStorage.
+  }
+  window.location.replace('/login?sesion=vencida')
+}
 
-  const triggerExpiry = () => {
-    if (isSessionExpired.value) return; // Already triggered
-    isSessionExpired.value = true;
-    startCountdown();
-  };
-
-  const logoutNow = () => {
-    logoutAndRedirect();
-  };
-
-  return {
-    isSessionExpired: readonly(isSessionExpired),
-    countdown: readonly(countdown),
-    triggerExpiry,
-    logoutNow
-  };
+// Solo se recupera el detalle de un pedido, nunca una URL arbitraria.
+export function takeExpiredOrder(): { orderId: string; userId: string } | undefined {
+  try {
+    const raw = sessionStorage.getItem(orderKey)
+    sessionStorage.removeItem(orderKey)
+    if (!raw) return
+    const { orderId, userId } = JSON.parse(raw)
+    if (typeof userId === 'string' && typeof orderId === 'string' && /^[a-f0-9]{24}$/i.test(orderId)) {
+      return { orderId, userId }
+    }
+  } catch {
+    return
+  }
 }
