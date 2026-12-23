@@ -2,6 +2,13 @@ import APIBase from './httpBase'
 import type { User, LoginResponse } from '@/types/user'
 
 class AuthService extends APIBase {
+  async renewSession(token: string): Promise<string> {
+    const { data } = await this.post<{ token: string }>('users/session/renew', {}, {
+      Authorization: `Bearer ${token}`
+    })
+    return data.token
+  }
+
   /**
    * Login user with email and password
    */
