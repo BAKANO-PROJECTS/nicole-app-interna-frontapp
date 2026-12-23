@@ -1,4 +1,4 @@
-import type { Action, Mark, TrackingRow } from './types'
+import type { Action, Mark, TrackingRow, Stage, Board } from './types'
 
 const time = new Intl.DateTimeFormat('es-EC', {
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Guayaquil'
@@ -24,9 +24,66 @@ export const statusText: Record<Mark['state'], string> = {
   blocked: 'Bloqueado'
 }
 
+export const stages: { key: Stage; label: string; template: string }[] = [
+  { key: 'production', label: 'Producción', template: 'pedido_hoy_produccion' },
+  { key: 'pickup', label: 'Retiro', template: 'pedido_listo_retiro' },
+  { key: 'route', label: 'En camino', template: 'pedido_en_camino' },
+  { key: 'thanks', label: 'Gracias', template: 'pedido_agradecimiento' }
+]
+
+export const deliveryText: Record<NonNullable<Mark['delivery']>, string> = {
+  sent: 'Enviado',
+  delivered: 'Entregado al celular',
+  read: 'Leído',
+  failed: 'Envío fallido',
+  queued: 'En cola',
+  unknown: 'Sin verificar'
+}
+
+export const deliveryGroups = {
+  sent: 'Enviados',
+  delivered: 'Entregados',
+  read: 'Leídos',
+  failed: 'Fallidos',
+  unknown: 'Sin verificar'
+}
+
+export const hasFailure = (m: Mark) => m.delivery === 'failed' || m.state === 'error'
+
+function deliveryBucket(m: Mark): keyof typeof deliveryGroups | undefined {
+  if (hasFailure(m)) return 'failed'
+  if (m.delivery && m.delivery !== 'queued') return m.delivery
+  if (m.delivery === 'queued' || !['pending', 'blocked'].includes(m.state)) return 'unknown'
+}
+
+// Una observación por aviso. La recepción comercial del pedido es un evento aparte.
+export function summarize(rows: TrackingRow[]) {
+  const blank = () => ({ sent: 0, delivered: 0, read: 0, failed: 0, unknown: 0 })
+  const counts = { production: blank(), pickup: blank(), route: blank(), thanks: blank() }
+  const totals = blank()
+  function add(stage: Stage, mark: Mark) {
+    const bucket = deliveryBucket(mark)
+    if (!bucket) return
+    counts[stage][bucket]++
+    totals[bucket]++
+  }
+  for (const row of rows) {
+    add('production', row.m1)
+    add(row.type === 'retiro' ? 'pickup' : 'route', row.m2)
+    add('thanks', row.thanks)
+  }
+  return { counts, totals }
+}
+
+export function trialMark(board: Pick<Board, 'trials' | 'tests'>, stage: Stage): Mark | undefined {
+  const trial = board.trials?.find(t => t.stage === stage)
+  if (trial) return trial.mark
+  if (board.tests?.includes(stage)) return { state: 'accepted' }
+}
+
 export function hasIncident(row: TrackingRow) {
   return row.alerts.length > 0 || [row.m1, row.m2, row.thanks].some(m =>
-    ['error', 'blocked', 'unknown'].includes(m.state))
+    hasFailure(m) || m.delivery === 'unknown' || ['blocked', 'unknown'].includes(m.state))
 }
 
 export const filters = {
@@ -34,10 +91,11 @@ export const filters = {
   m1: 'Falta M1',
   m2: 'Falta M2',
   thanks: 'Por agradecer',
+  failed: 'Avisos fallidos',
   incidents: 'Alertas',
   paused: 'Pausados',
   balance: 'Con saldo',
-  delivered: 'Entregados'
+  delivered: 'Pedidos entregados'
 }
 
 export type Filter = keyof typeof filters
@@ -51,6 +109,7 @@ export function matches(row: TrackingRow, filter: Filter) {
     case 'm1': return due(row.m1)
     case 'm2': return due(row.m2)
     case 'thanks': return isDelivered(row) && due(row.thanks)
+    case 'failed': return [row.m1, row.m2, row.thanks].some(hasFailure)
     case 'incidents': return hasIncident(row)
     case 'paused': return row.paused
     case 'balance': return row.balance > 0
