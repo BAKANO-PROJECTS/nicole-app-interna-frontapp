@@ -21,13 +21,20 @@ export function useOrderFilters() {
   const customDate = ref('')
   // Fin del rango de fechas; vacío = filtrar solo el día de customDate
   const customEndDate = ref('')
+  // Los campos comparten una consulta: al escribir en uno se despeja el otro.
   const searchQuery = ref('')
+  const scope = ref<'period' | 'global'>('period')
   const searchTerm = computed(() => searchQuery.value.trim())
-  const searchAllDates = ref(false)
-  const canSearchAllDates = computed(() => !!searchTerm.value && (
-    showDatePicker.value ? !!customDate.value : ['today', 'yesterday', 'tomorrow'].includes(filterMode.value)
-  ))
-  const ignoreDates = computed(() => !!searchTerm.value && searchAllDates.value)
+  const searchField = (target: typeof scope.value) => computed({
+    get: () => scope.value === target ? searchQuery.value : '',
+    set: (text: string) => {
+      scope.value = target
+      searchQuery.value = text
+    }
+  })
+  const periodSearch = searchField('period')
+  const globalSearch = searchField('global')
+  const ignoreDates = computed(() => !!globalSearch.value.trim())
   const deliveryFilter = ref<DeliveryFilter>('')
   const brand = ref<BrandFilter>('all')
 
@@ -149,12 +156,12 @@ export function useOrderFilters() {
     if (searchTimeout !== undefined) return loadOrders(false)
   }
 
-  // Al elegir otro período o borrar la búsqueda, volver al rango del panel.
-  watch([filterMode, customDate, customEndDate, dateType, () => !!searchTerm.value], () => {
-    searchAllDates.value = false
+  // Elegir una fecha acota la búsqueda actual sin perder el texto.
+  watch([filterMode, customDate, customEndDate, dateType], () => {
+    scope.value = 'period'
   }, { flush: 'sync' })
 
-  watch([searchTerm, searchAllDates, filterMode, customDate, customEndDate, dateType, brand, deliveryFilter],
+  watch([searchTerm, ignoreDates, filterMode, customDate, customEndDate, dateType, brand, deliveryFilter],
     ([term], [previousTerm]) => {
       if (term && term !== previousTerm) {
         // Ignorar respuestas anteriores incluso mientras se sigue escribiendo.
@@ -180,9 +187,9 @@ export function useOrderFilters() {
     dateType,
     customDate,
     customEndDate,
-    searchQuery,
-    searchAllDates,
-    canSearchAllDates,
+    searchTerm,
+    periodSearch,
+    globalSearch,
     submitSearch,
     brand,
     deliveryFilter,

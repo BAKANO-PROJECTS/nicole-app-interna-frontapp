@@ -38,6 +38,12 @@ const emit = defineEmits<{
     <!-- TOP group -->
     <div class="nav-top">
 
+      <div class="nav-section">
+        <span class="section-label">Búsqueda general</span>
+        <slot />
+        <span class="search-hint">Nombre, teléfono, RUC o correo</span>
+      </div>
+
       <!-- Tienda online -->
       <div class="nav-section">
         <span class="section-label">Tienda online</span>
@@ -206,6 +212,12 @@ const emit = defineEmits<{
   flex-direction: column;
   gap: 0.3rem;
   margin-bottom: 1.15rem;
+}
+
+.search-hint {
+  padding: 0.15rem 0.2rem 0;
+  color: #645c6a;
+  font-size: 0.8rem;
 }
 
 .section-label {

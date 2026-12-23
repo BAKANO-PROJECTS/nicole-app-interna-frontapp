@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { needsWheelEmail } from '@/utils/wheelEmail'
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { generateOrderSummary } from '@/utils/orderSummary'
 import { useToast } from '@/composables/useToast'
-import { useOrderFilters } from '@/composables/useOrderFilters'
+import { useOrderFilters, type FilterMode } from '@/composables/useOrderFilters'
 import { useBatchOrders } from '@/composables/useBatchOrders'
 import { useOrderExport } from '@/composables/useOrderExport'
 import OrderService from '@/services/order.service'
 import { useDialog } from '@/composables/useDialog'
 
 // Components
+import OrderSearchField from './components/OrderSearchField.vue'
 import DeliveryFilterBar from './components/DeliveryFilterBar.vue'
 import OrderFilterBar from './components/OrderFilterBar.vue'
 import OrderBatchToolbar from './components/OrderBatchToolbar.vue'
@@ -40,9 +41,9 @@ const {
   dateType,
   customDate,
   customEndDate,
-  searchQuery,
-  searchAllDates,
-  canSearchAllDates,
+  searchTerm,
+  periodSearch,
+  globalSearch,
   submitSearch,
   brand,
   deliveryFilter,
@@ -65,13 +66,39 @@ const {
   executeBatchRetry
 } = useBatchOrders(orders, fetchOrders)
 
-watch([deliveryFilter, searchQuery, searchAllDates, brand, dateType, filterMode, customDate, customEndDate],
+watch([deliveryFilter, periodSearch, globalSearch, brand, dateType, filterMode, customDate, customEndDate],
   () => selectedOrderIds.value.clear())
 
-const searchInput = ref<HTMLInputElement>()
-function clearSearch() {
-  searchQuery.value = ''
-  searchInput.value?.focus()
+const periodLabel = computed(() => {
+  if (filterMode.value === 'today') return 'hoy'
+  if (filterMode.value === 'yesterday') return 'ayer'
+  if (filterMode.value === 'tomorrow') return 'mañana'
+  if (!showDatePicker.value || !customDate.value) return ''
+  const day = (date: string) => date.slice(5).split('-').reverse().join('/')
+  return customEndDate.value && customEndDate.value !== customDate.value
+    ? `del ${day(customDate.value)} al ${day(customEndDate.value)}`
+    : `el ${day(customDate.value)}`
+})
+
+// Reflejar el alcance real sin perder la fecha a la que se vuelve al limpiar.
+const sidebarMode = computed<FilterMode>({
+  get: () => globalSearch.value.trim() && ['today', 'yesterday', 'tomorrow', 'custom'].includes(filterMode.value)
+    ? 'all'
+    : filterMode.value,
+  set: mode => {
+    filterMode.value = mode
+    if (globalSearch.value.trim() && mode !== 'all') periodSearch.value = searchTerm.value
+  }
+})
+
+function switchSearchScope() {
+  if (globalSearch.value) periodSearch.value = searchTerm.value
+  else globalSearch.value = searchTerm.value
+}
+
+function submitGlobalSearch() {
+  submitSearch()
+  sidebarOpen.value = false
 }
 
 function updateDelivery(id: string, managed: boolean) {
@@ -451,12 +478,12 @@ onUnmounted(() => {
       </div>
 
       <OrderFilterBar
-        v-model:filter-mode="filterMode"
+        v-model:filter-mode="sidebarMode"
         v-model:date-type="dateType"
         v-model:brand="brand"
         v-model:custom-date="customDate"
         v-model:custom-end-date="customEndDate"
-        :show-date-picker="showDatePicker"
+        :show-date-picker="showDatePicker && sidebarMode !== 'all'"
         :show-select-all="(filterMode === 'invoiceError' || filterMode === 'unbilled') && orders.length > 0"
         :is-select-all-active="selectedOrderIds.size === orders.length && orders.length > 0"
         :web-pending-count="webPendingCount"
@@ -464,7 +491,14 @@ onUnmounted(() => {
         @toggle-select-all="toggleSelectAll(orders)"
         @export-production="handleExportProductionClick"
         @export-dispatch="handleExportDispatch"
-      />
+      >
+        <OrderSearchField
+          v-model="globalSearch"
+          placeholder="Todas las fechas"
+          label="Búsqueda general"
+          @submit="submitGlobalSearch"
+        />
+      </OrderFilterBar>
     </aside>
 
     <!-- Main Content -->
@@ -483,26 +517,6 @@ onUnmounted(() => {
             <template v-else>Sin resultados</template>
           </p>
         </div>
-        <div class="order-search" role="search">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="10" cy="10" r="7" />
-            <path d="m15 15 6 6" stroke-linecap="round" />
-          </svg>
-          <input
-            ref="searchInput"
-            v-model="searchQuery"
-            type="search"
-            enterkeyhint="search"
-            autocomplete="off"
-            aria-label="Buscar pedidos por nombre, teléfono, RUC o correo"
-            placeholder="Nombre, teléfono, RUC o correo"
-            @keydown.enter.prevent="submitSearch"
-            @keydown.esc.prevent="clearSearch"
-          />
-          <button v-if="searchQuery" type="button" aria-label="Limpiar búsqueda" @click="clearSearch">
-            <span aria-hidden="true">×</span>
-          </button>
-        </div>
         <router-link :to="{ name: 'create-link-order' }" class="btn-link-sale" title="Cobra y envía el link al cliente">
           <i class="fas fa-link"></i>
           <span>Venta con link</span>
@@ -514,10 +528,23 @@ onUnmounted(() => {
 
       <div class="order-filters">
         <DeliveryFilterBar v-model="deliveryFilter" />
-        <label v-if="canSearchAllDates">
-          <input v-model="searchAllDates" type="checkbox" />
-          Buscar en todas las fechas
-        </label>
+        <OrderSearchField
+          v-model="periodSearch"
+          class="period-search"
+          :placeholder="periodLabel ? `Buscar ${periodLabel}` : 'Buscar en la lista'"
+          label="Buscar en el período seleccionado"
+          @submit="submitSearch"
+        />
+      </div>
+      <div v-if="searchTerm" class="search-context">
+        <span>
+          <strong>{{ globalSearch ? 'Todas las fechas' : periodLabel || 'Lista actual' }}</strong>
+          · «{{ searchTerm }}»
+        </span>
+        <button v-if="periodLabel" type="button" @click="switchSearchScope">
+          {{ globalSearch ? `Buscar ${periodLabel}` : 'Buscar en todas las fechas' }}
+        </button>
+        <button v-if="globalSearch" type="button" @click="globalSearch = ''">Limpiar</button>
       </div>
 
       <!-- Pedidos de la tienda online por gestionar -->
@@ -663,7 +690,7 @@ onUnmounted(() => {
       <!-- Empty State -->
       <div v-else class="empty-state">
         <i class="fas fa-box-open"></i>
-        <p v-if="searchQuery.trim()">Ningún pedido coincide con la búsqueda y los filtros seleccionados.</p>
+        <p v-if="searchTerm">Ningún pedido coincide con la búsqueda y los filtros seleccionados.</p>
         <p v-else>No se encontraron pedidos.</p>
       </div>
 
@@ -889,90 +916,67 @@ onUnmounted(() => {
   }
 }
 
-/* ── Top bar ───────────────────────────────────────────── */
 .order-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  container-type: inline-size;
+}
+
+.period-search {
+  flex: 1 0 205px;
+  max-width: 340px;
+}
+
+@container (max-width: 795px) {
+  .order-filters .delivery-filters {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .period-search { flex: 0 0 205px; }
+}
+
+@container (max-width: 550px) {
+  .order-filters :deep(.delivery-filters button) { padding-inline: 0.25rem; }
+  .period-search { flex-basis: 175px; }
+}
+
+@media (max-width: 620px) {
+  .order-filters { flex-direction: column; align-items: stretch; }
+  .period-search { flex: auto; max-width: none; }
+}
+
+.search-context {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.25rem;
+  gap: 0.25rem 1rem;
+  margin-top: -0.75rem;
+  color: #51465a;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
 
-  label {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    gap: 0.5rem;
-    color: $NICOLE-PURPLE;
-    font-weight: 600;
-    font-size: 0.9rem;
-    cursor: pointer;
-  }
-
-  input { width: 18px; height: 18px; accent-color: $NICOLE-PURPLE; }
-
-  @media (max-width: 699px) {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
-
-.order-search {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  flex: 2 1 300px;
-  max-width: 540px;
-  min-height: 44px;
-  padding-left: 0.875rem;
-  gap: 0.625rem;
-  border: 1px solid #cfc3d2;
-  border-radius: 10px;
-  background: #fcfafc;
-  color: $NICOLE-PURPLE;
-
-  &:focus-within {
-    background: white;
-    border-color: $NICOLE-PURPLE;
-    box-shadow: 0 0 0 3px rgba($NICOLE-PURPLE, 0.12);
-  }
-
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 44px;
-    padding: 0;
-    border: none;
-    outline: none;
-    background: transparent;
-    color: #1e293b;
-    font: inherit;
-    font-size: 1rem;
-    &:focus { box-shadow: none; }
-    &::placeholder { color: #645c6a; }
-    &::-webkit-search-cancel-button { display: none; }
-  }
-
+  strong { display: inline-block; }
+  strong::first-letter { text-transform: uppercase; }
   button {
-    width: 44px;
-    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    background: none;
     border: none;
-    border-radius: 9px;
-    background: transparent;
-    color: inherit;
+    color: $NICOLE-PURPLE;
+    font: inherit;
+    font-weight: 700;
     cursor: pointer;
-    font-size: 1.45rem;
-    &:hover, &:focus-visible { background: rgba($NICOLE-PURPLE, 0.1); }
-  }
-
-  @container (max-width: 750px) {
-    flex: 1 0 100%;
-    max-width: none;
-    box-sizing: border-box;
-    order: 1;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }
 
+/* ── Top bar ───────────────────────────────────────────── */
 .topbar {
-  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
