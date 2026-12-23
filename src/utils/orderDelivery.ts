@@ -7,20 +7,26 @@ interface DeliveryDetails {
 }
 
 // deliveryDate representa el día del calendario en UTC. createdAt sí es un instante real.
-export function deliverySchedule(order: DeliveryDetails, long = false): string {
-  if (!order.deliveryDate) return ''
+function scheduleParts(order: DeliveryDetails) {
+  if (!order.deliveryDate) return null
   const day = new Date(order.deliveryDate)
-  if (!Number.isFinite(day.getTime())) return ''
-  const date = day.toLocaleDateString('es-EC', {
-    timeZone: 'UTC',
-    weekday: long ? 'long' : undefined,
-    day: '2-digit',
-    month: long ? 'long' : '2-digit',
-    year: 'numeric'
-  })
+  if (!Number.isFinite(day.getTime())) return null
+  const date = day.toISOString().slice(0, 10).split('-').reverse().join('/')
   const legacyTime = day.getUTCHours() || day.getUTCMinutes() ? day.toISOString().slice(11, 16) : ''
   const time = order.deliveryTime?.trim() || legacyTime
-  return time ? `${date}, ${time}` : date
+  return { date, time }
+}
+
+export function deliverySchedule(order: DeliveryDetails): string {
+  const parts = scheduleParts(order)
+  if (!parts) return ''
+  return [parts.date, parts.time].filter(Boolean).join(', ')
+}
+
+export function scheduleMessage(order: DeliveryDetails): string[] {
+  const parts = scheduleParts(order)
+  if (!parts) return ['📅 Fecha por definir']
+  return [`📅 Fecha: ${parts.date}`, ...(parts.time ? [`🕐 Hora: ${parts.time}`] : [])]
 }
 
 export function deliveryAmount(order: DeliveryDetails, estimated = false): string {
@@ -35,7 +41,7 @@ export function deliveryMessage(order: DeliveryDetails, estimated = false): stri
   const amount = deliveryAmount(order, estimated)
   if (!amount) return []
   const label = estimated ? 'Delivery estimado (incluido en el total)' : 'Valor del delivery'
-  return [`${label}: ${amount}`]
+  return [`🛵 ${label}: ${amount}`]
 }
 
 export const isShippingLine = (name?: string) => /delivery|env[ií]o/i.test(name || '')
