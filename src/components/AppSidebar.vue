@@ -10,6 +10,7 @@ const logout = useLogout()
 const mobileOpen = ref(false)
 const userRole = ref<string | null>(null)
 const showProspects = ref(false)
+const showTracking = ref(false)
 const userName = ref('')
 const showLogoutConfirm = ref(false)
 
@@ -29,6 +30,7 @@ onMounted(() => {
       const user = JSON.parse(userInfoStr)
       userRole.value = user.role
       showProspects.value = canViewProspects(user)
+      showTracking.value = user.contificoSource !== 'sucree' && ['admin', 'sales', 'SALES_MANAGER', 'SALES_REP', 'superadmin'].includes(user.role)
       userName.value = user.name || user.email?.split('@')[0] || 'Usuario'
     } catch { }
   }
@@ -250,6 +252,9 @@ const closePanel = () => { mobileOpen.value = false }
         <router-link to="/admin/dashboard" active-class="active" @click="closePanel">
           <i class="fa-solid fa-gauge-high"></i> Panel de Control
         </router-link>
+        <router-link v-if="showTracking" to="/orders/whatsapp" active-class="active" @click="closePanel">
+          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Seguimiento WhatsApp
+        </router-link>
         <router-link v-if="showProspects" to="/reports/prospectos-corporativos" active-class="active" @click="closePanel">
           <i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i> Prospectos corporativos
         </router-link>
@@ -279,6 +284,9 @@ const closePanel = () => { mobileOpen.value = false }
         </router-link>
         <router-link to="/orders/reservas" active-class="active" @click="closePanel">
           <i class="fa-solid fa-calendar-check"></i> Reservas
+        </router-link>
+        <router-link v-if="showTracking" to="/orders/whatsapp" active-class="active" @click="closePanel">
+          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Seguimiento WhatsApp
         </router-link>
         <router-link to="/orders/link/new" active-class="active" class="nav-primary" @click="closePanel">
           <i class="fa-solid fa-link"></i> Venta con link
