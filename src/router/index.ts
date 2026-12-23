@@ -59,6 +59,12 @@ const router = createRouter({
       meta: { requiresAuth: true, title: 'Reservas' }
     },
     {
+      path: '/orders/whatsapp',
+      name: 'order-whatsapp',
+      component: () => import('../views/orders/tracking/TrackingView.vue'),
+      meta: { requiresAuth: true, title: 'Seguimiento WhatsApp' }
+    },
+    {
       path: '/orders/:id',
       name: 'order-detail',
       component: () => import('../views/orders/OrderDetailView.vue'),
@@ -506,6 +512,13 @@ router.beforeEach((to, from, next) => {
 
     if (to.name === 'corporate-prospects' && !canViewProspects(user)) {
       next('/')
+      return
+    }
+
+    if (to.name === 'order-whatsapp') {
+      const allowed = ['admin', 'superadmin', 'SALES_MANAGER', 'SALES_REP', 'sales']
+      if (allowed.includes(role) && user?.contificoSource !== 'sucree') next()
+      else next('/')
       return
     }
 
