@@ -5,7 +5,9 @@ import AppSidebar from './components/AppSidebar.vue'
 import ToastContainer from './components/ToastContainer.vue'
 import DialogModal from './components/DialogModal.vue'
 import UpdateBanner from './components/UpdateBanner.vue'
+import { useActiveSession } from '@/composables/useActiveSession'
 
+useActiveSession()
 const route = useRoute()
 // Login, cocina, portal MCP y el panel de la colaboración van sin menú lateral.
 const fullScreen = computed(() => route.name === 'login' || route.name === 'kitchen-display' || route.name === 'collaboration' || !!route.meta.standalone)
