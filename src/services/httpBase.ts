@@ -1,7 +1,7 @@
 import axios from 'axios'
 import type { AxiosResponse, AxiosRequestConfig } from 'axios'
 import { ref } from 'vue'
-import { useSessionExpired } from '@/composables/useSessionExpired';
+import { expireSession } from '@/composables/useSessionExpired'
 
 // Extender la interfaz de AxiosRequestConfig para incluir metadata
 declare module 'axios' {
@@ -110,8 +110,7 @@ class APIBase {
         const url = error.config.url || ''
         const isAuthEndpoint = url.includes('users/login') || url.includes('users/forgot-password') || url.includes('users/reset-password')
         if (error.response?.status === 401 && !url.includes('meta-ads') && !isAuthEndpoint) {
-          const { triggerExpiry } = useSessionExpired();
-          triggerExpiry();
+          expireSession(error.config.headers?.Authorization)
         }
 
         return Promise.reject(error)
