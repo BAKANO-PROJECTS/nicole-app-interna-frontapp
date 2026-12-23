@@ -104,13 +104,14 @@ class APIBase {
           showSlowConnectionWarning()
         }
 
-        // Manejar código 401 (No autorizado) - Trigger global expiry
-        // EXCEPT meta-ads proxy y endpoints de autenticación: un login con
-        // contraseña incorrecta también devuelve 401 y NO es sesión expirada.
-        const url = error.config.url || ''
-        const isAuthEndpoint = url.includes('users/login') || url.includes('users/forgot-password') || url.includes('users/reset-password')
-        if (error.response?.status === 401 && !url.includes('meta-ads') && !isAuthEndpoint) {
-          expireSession(error.config.headers?.Authorization)
+        // Los servicios externos también pueden devolver 401 sin invalidar la sesión de Nicole.
+        const url = error.config?.url || ''
+        const separateAuth = /meta-ads|users\/(login|forgot-password|reset-password)/.test(url)
+        const data = error.response?.data
+        const sessionRejected = data?.code === 'SESSION_INVALID'
+          || data?.message === 'Token inválido o expirado.' // Compatibilidad con el servidor anterior
+        if (error.response?.status === 401 && !separateAuth && sessionRejected) {
+          expireSession(error.config?.headers?.Authorization)
         }
 
         return Promise.reject(error)
