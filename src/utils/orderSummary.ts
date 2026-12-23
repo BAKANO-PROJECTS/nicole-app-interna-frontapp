@@ -1,4 +1,4 @@
-import { deliveryMessage, deliverySchedule, isShippingLine } from './orderDelivery'
+import { deliveryMessage, scheduleMessage, isShippingLine } from './orderDelivery'
 
 export function generateOrderSummary(order: any): string {
   const fee = deliveryMessage(order)
@@ -12,18 +12,23 @@ export function generateOrderSummary(order: any): string {
     : `Retiro en local - ${order.branch || 'Principal'}`
 
   return [
-    '*⚜Confirmado su pedido⚜*',
-    `Nombre: ${order.customerName}`,
-    `Dirección factura: ${order.invoiceData?.address || 'N/A'}`,
-    `Retiro/Entrega: ${isDelivery ? 'Entrega a domicilio' : 'Retiro en local'}`,
-    'Pedido:',
+    '✅ *Pedido confirmado*',
+    '',
+    `👤 Nombre: ${order.customerName}`,
+    `📱 Celular: ${order.customerPhone || 'N/A'}`,
+    '',
+    '🧁 *Pedido*',
     ...products,
+    '',
+    isDelivery ? '📦 *Entrega a domicilio*' : '🏬 *Retiro en local*',
+    ...scheduleMessage(order),
     ...fee,
-    `Fecha y Hora: ${deliverySchedule(order) || 'Por definir (cliente)'}`,
-    `Celular: ${order.customerPhone || 'N/A'}`,
+    `📍 Ubicación: ${location}`,
+    ...(isDelivery && order.googleMapsLink ? [`🗺️ Mapa: ${order.googleMapsLink}`] : []),
+    '',
+    '🧾 *Facturación*',
+    `Dirección factura: ${order.invoiceData?.address || 'N/A'}`,
     `Cédula o RUC: ${order.invoiceData?.ruc || 'N/A'}`,
-    `Correo: ${order.invoiceData?.email || 'N/A'}`,
-    `Ubicación: ${location}`,
-    ...(isDelivery && order.googleMapsLink ? [`Link: ${order.googleMapsLink}`] : [])
+    `Correo: ${order.invoiceData?.email || 'N/A'}`
   ].join('\n')
 }
