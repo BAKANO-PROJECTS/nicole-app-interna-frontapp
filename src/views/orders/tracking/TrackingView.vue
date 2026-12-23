@@ -4,6 +4,7 @@ import CustomDatePicker from '@/components/ui/CustomDatePicker.vue'
 import { useToast } from '@/composables/useToast'
 import tracking from '@/services/orderTracking.service'
 import TrackingOrder from './TrackingOrder.vue'
+import TrackingDashboard from './TrackingDashboard.vue'
 import TrackingSetup from './TrackingSetup.vue'
 import TrackingConfirm from './TrackingConfirm.vue'
 import { filters, matches, nextDate, searchRow } from './tracking'
@@ -118,8 +119,8 @@ onUnmounted(() => {
     </header>
     <div v-if="board" class="mode" :class="{ live: board.live }">
       <strong>{{ board.live ? 'Automático' : 'Modo manual' }}</strong>
-      <span v-if="board.live">Aceptado por CRM indica que el flujo se inició. Verifica la entrega del mensaje en WhatsApp.</span>
-      <span v-else>Revisa el historial en GoHighLevel y registra aquí los avisos ya enviados. La app no envía mensajes en este modo.</span>
+      <span v-if="board.live">M1 de 08:30 a 09:30. El CRM puede aceptar el aviso antes de que WhatsApp confirme su entrega.</span>
+      <span v-else>M1 de 08:30 a 09:30. Envía los avisos desde GoHighLevel y regístralos aquí.</span>
     </div>
     <TrackingSetup v-if="board?.canManage" :key="board.date" :board="board"
       :disabled="loading || saving || !!decision" :stale="!!failure" @busy="configuring = $event" @refresh="reload()" />
@@ -143,6 +144,7 @@ onUnmounted(() => {
       <span>Ves otra fecha de entrega.</span>
       <button type="button" :disabled="busy" @click="reload('')">Volver a hoy</button>
     </div>
+    <TrackingDashboard v-if="board" :board="board" />
     <div v-if="board" class="filters" role="group" aria-label="Filtrar pedidos">
       <button v-for="tab in tabs" :key="tab.key" type="button" :aria-pressed="selected === tab.key" @click="selected = tab.key">
         {{ tab.label }} <b>{{ tab.count }}</b>
