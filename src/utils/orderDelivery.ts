@@ -7,6 +7,24 @@ interface DeliveryDetails {
 }
 
 // deliveryDate representa el día del calendario en UTC. createdAt sí es un instante real.
+const ecuadorClock = new Intl.DateTimeFormat('es-EC', {
+  timeZone: 'America/Guayaquil',
+  day: '2-digit', month: '2-digit', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+})
+
+export function orderTimestamp(value?: string | null): string {
+  if (!value) return ''
+  const instant = new Date(value)
+  if (!Number.isFinite(instant.getTime())) return ''
+  const parts = Object.fromEntries(ecuadorClock.formatToParts(instant).map(p => [p.type, p.value]))
+  return `${parts.day}/${parts.month}/${parts.year}, ${parts.hour}:${parts.minute}`
+}
+
+export function deliveryCalendarDate(value?: string | null): string {
+  return scheduleParts({ deliveryDate: value })?.date ?? ''
+}
+
 function scheduleParts(order: DeliveryDetails) {
   if (!order.deliveryDate) return null
   const day = new Date(order.deliveryDate)

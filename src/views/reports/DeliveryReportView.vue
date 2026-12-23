@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { deliveryService, type DeliveryReport, type DeliveryPerson } from '@/services/delivery.service'
+import { deliveryCalendarDate } from '@/utils/orderDelivery'
+import { getECTNow } from '@/utils/dateUtils'
 import OrderService from '@/services/order.service'
 import CustomDatePicker from '@/components/ui/CustomDatePicker.vue'
 import { useToast } from '@/composables/useToast'
@@ -117,7 +119,7 @@ const getLocalDate = (d: Date) => {
 }
 
 const initFilters = () => {
-  const now = new Date()
+  const now = getECTNow()
   // Default: from 1st of current month to 7 days in the future
   const firstDay = new Date(now.getFullYear(), now.getMonth(), 1)
   const nextWeek = new Date(now)
@@ -153,15 +155,6 @@ const generateReport = async (isPageChange = false) => {
   } finally {
     loading.value = false
   }
-}
-
-const formatDate = (dateStr: string) => {
-  if (!dateStr) return 'Por definir'
-  return new Date(dateStr).toLocaleDateString('es-EC', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
-  })
 }
 
 const openAssignModal = (order: any) => {
@@ -387,7 +380,7 @@ onMounted(() => {
                   <td>
                       <input type="checkbox" :checked="selectedOrderIds.includes(order._id)" @change="toggleSelection(order._id)" />
                   </td>
-                  <td>{{ formatDate(order.deliveryDate) }}</td>
+                  <td>{{ deliveryCalendarDate(order.deliveryDate) || 'Por definir' }}</td>
                   <td>{{ order.customerName }}</td>
                   <td>
                     <div v-if="order.deliveryPerson?.name" class="rider-tag">

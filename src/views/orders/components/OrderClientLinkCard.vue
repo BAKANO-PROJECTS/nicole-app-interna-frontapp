@@ -4,7 +4,7 @@ import ClientLinkService from '@/services/client-link.service'
 import { useToast } from '@/composables/useToast'
 import { clientLinkCompletedMessage, clientLinkMessage, clientLinkState, clientLinkStore, clientLinkUrl, copyText, CLIENT_LINK_LABELS } from '@/utils/clientLink'
 import { whatsappUrl } from '@/utils/payphone'
-import { formatECT } from '@/utils/dateUtils'
+import { deliveryAmount, deliverySchedule, orderTimestamp } from '@/utils/orderDelivery'
 
 /**
  * Link de gestión de entrega del pedido: estado, reenvío por WhatsApp, renovación
@@ -29,13 +29,8 @@ const isDelivery = computed(() => props.order.deliveryType === 'delivery')
 
 const buyerPhone = computed(() => link.value.buyer?.phone || props.order.customerPhone || '')
 
-const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('es-EC', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
-
-const deliveryWhen = computed(() => {
-  if (!props.order.deliveryDate) return ''
-  const date = formatECT(props.order.deliveryDate, false)
-  return props.order.deliveryTime ? `${date} · ${props.order.deliveryTime}` : date
-})
+const deliveryWhen = computed(() => deliverySchedule(props.order))
+const fee = computed(() => deliveryAmount(props.order, !isCompleted.value))
 
 const invoiceNote = computed(() => {
   switch (link.value.invoiceDeadlineHandled) {
@@ -84,21 +79,22 @@ const renew = async () => {
       <span v-if="state" class="state" :class="state.toLowerCase()">{{ CLIENT_LINK_LABELS[state] }}</span>
     </div>
 
-    <div class="field">
+    <div v-if="!isCompleted" class="field">
       <label>Lo planificó el asesor</label>
-      <p>
-        {{ link.plannedType === 'delivery' ? 'Entrega a domicilio' : 'Retiro en tienda' }}
-        <template v-if="link.plannedType === 'delivery'"> · envío estimado ${{ Number(link.estimatedDeliveryValue || 0).toFixed(2) }}</template>
-      </p>
+      <p>{{ link.plannedType === 'delivery' ? 'Entrega a domicilio' : 'Retiro en tienda' }}</p>
+    </div>
+    <div v-if="isCompleted ? isDelivery : link.plannedType === 'delivery'" class="field">
+      <label>{{ isCompleted ? 'Valor del delivery' : 'Delivery estimado' }}</label>
+      <p>{{ fee || 'Sin registrar' }}</p>
     </div>
 
     <div v-if="!isCompleted" class="field">
       <label>{{ state === 'EXPIRED' ? 'Venció' : 'Vence' }}</label>
-      <p>{{ fmt(link.expiresAt) }}</p>
+      <p>{{ orderTimestamp(link.expiresAt) || 'Sin registrar' }}</p>
     </div>
     <div v-else class="field">
       <label>Completado</label>
-      <p>{{ fmt(link.completedAt) }}</p>
+      <p>{{ orderTimestamp(link.completedAt) || 'Sin registrar' }}</p>
     </div>
 
     <div v-if="url && state !== 'EXPIRED'" class="link-box">

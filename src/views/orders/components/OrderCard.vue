@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import DeliveryManagedButton from './DeliveryManagedButton.vue'
-import { parseECTDate } from '@/utils/dateUtils'
+import { deliveryAmount, deliverySchedule, orderTimestamp } from '@/utils/orderDelivery'
 import { clientLinkMessage, clientLinkState, copyText } from '@/utils/clientLink'
 import { reservaPayment } from '@/utils/reserva'
 import { useToast } from '@/composables/useToast'
@@ -34,9 +34,6 @@ const emit = defineEmits<{
 
 const { success, error: showError } = useToast()
 
-const WEEKDAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
-
 const o = computed(() => props.order)
 const linkState = computed(() => clientLinkState(o.value))
 const isDelivery = computed(() => o.value.deliveryType === 'delivery')
@@ -45,16 +42,14 @@ const isWeb = computed(() => !!o.value.webOrder?.externalId || o.value.salesChan
 // Pedidos viejos sin contificoSource son de Nicole (default del esquema).
 const isSucree = computed(() => o.value.contificoSource === 'sucree')
 
-/** "Vie 16 oct · 11h00" en una sola línea. */
+const linkPending = computed(() => linkState.value === 'PENDING' || linkState.value === 'EXPIRED')
+const weekdays = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const whenLabel = computed(() => {
-  if (!o.value.deliveryDate) {
-    return linkState.value ? 'Fecha: la elige el cliente' : 'Sin fecha'
-  }
-  const d = parseECTDate(o.value.deliveryDate)
-  const date = `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
-  const time = o.value.deliveryTime && o.value.deliveryTime.includes(':') ? o.value.deliveryTime.replace(':', 'h') : ''
-  return time ? `${date} · ${time}` : date
+  const schedule = deliverySchedule(o.value)
+  if (!schedule) return linkPending.value ? 'Fecha por definir' : 'Sin fecha'
+  return `${weekdays[new Date(o.value.deliveryDate).getUTCDay()]} ${schedule}`
 })
+const fee = computed(() => deliveryAmount(o.value, linkPending.value))
 
 const placeLabel = computed(() => {
   if (o.value.skipProduction) return `Retiro directo · ${o.value.exitPoint || 'Tienda'}`
@@ -66,11 +61,7 @@ const placeLabel = computed(() => {
   return linkState.value ? 'Retiro: el cliente elige el punto' : 'Sin sucursal'
 })
 
-const createdLabel = computed(() => {
-  if (!o.value.createdAt) return ''
-  const d = new Date(o.value.createdAt)
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-})
+const createdLabel = computed(() => orderTimestamp(o.value.createdAt))
 
 /** Un solo estado principal, el más útil para operar el pedido. */
 const status = computed<{ label: string; tone: string; icon: string }>(() => {
@@ -126,8 +117,6 @@ const payment = computed(() => {
 })
 
 // --- Acción principal ---
-const linkPending = computed(() => linkState.value === 'PENDING' || linkState.value === 'EXPIRED')
-
 const copyMessage = async () => {
   if (await copyText(clientLinkMessage(o.value))) success('Mensaje copiado: pégalo en el WhatsApp del cliente')
   else showError('No se pudo copiar. Ábrelo desde el detalle del pedido.')
@@ -228,8 +217,12 @@ const canReturn = computed(() => ['SENT', 'PARTIAL', 'PROBLEM'].includes(o.value
     <!-- Cuándo y dónde -->
     <dl class="facts">
       <div class="fact" :class="{ pending: !order.deliveryDate }">
-        <dt><i class="fa-regular fa-calendar"></i><span class="sr">Entrega</span></dt>
+        <dt><i class="fa-regular fa-calendar"></i><span class="sr">{{ isDelivery ? 'Entrega' : 'Retiro' }}</span></dt>
         <dd>{{ whenLabel }}</dd>
+      </div>
+      <div v-if="isDelivery" class="fact">
+        <dt><i class="fa-solid fa-motorcycle" aria-hidden="true"></i><span class="sr">Envío</span></dt>
+        <dd>{{ linkPending ? 'Delivery estimado' : 'Delivery' }} · {{ fee || 'Sin registrar' }}</dd>
       </div>
       <div class="fact">
         <dt><i class="fa-solid" :class="isDelivery ? 'fa-location-dot' : 'fa-store'"></i><span class="sr">Lugar</span></dt>
@@ -249,7 +242,7 @@ const canReturn = computed(() => ['SENT', 'PARTIAL', 'PROBLEM'].includes(o.value
       </div>
       <div class="meta">
         <span v-if="order.responsible" :title="`Responsable: ${order.responsible}`"><i class="fa-regular fa-user"></i> {{ order.responsible }}</span>
-        <span v-if="createdLabel" title="Registrado"><i class="fa-regular fa-clock"></i> {{ createdLabel }}</span>
+        <span v-if="createdLabel" :title="`Registrado el ${createdLabel}`">Registro · {{ createdLabel }}</span>
       </div>
     </div>
 
@@ -632,7 +625,7 @@ $line: #ece7ef;
   gap: 0.1rem;
   min-width: 0;
   font-size: 0.75rem;
-  color: #8b8494;
+  color: $muted;
 
   span {
     max-width: 100%;

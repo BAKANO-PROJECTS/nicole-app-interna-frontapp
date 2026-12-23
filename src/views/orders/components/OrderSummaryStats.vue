@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { DATE_PENDING_LABEL, isAwaitingClient } from '@/utils/clientLink'
-import { deliveryAmount, deliverySchedule } from '@/utils/orderDelivery'
+import { deliveryAmount, deliverySchedule, orderTimestamp } from '@/utils/orderDelivery'
 
 const props = defineProps<{ order: Record<string, any> }>()
 const isDelivery = computed(() => props.order.deliveryType === 'delivery')
@@ -10,16 +10,7 @@ const amount = computed(() => deliveryAmount(props.order, pending.value))
 const displayDate = computed(() =>
   deliverySchedule(props.order) || (pending.value ? DATE_PENDING_LABEL : 'Sin registrar')
 )
-const registered = computed(() => {
-  if (!props.order.createdAt) return ''
-  const date = new Date(props.order.createdAt)
-  if (!Number.isFinite(date.getTime())) return ''
-  return date.toLocaleString('es-EC', {
-    timeZone: 'America/Guayaquil',
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-  })
-})
+const registered = computed(() => orderTimestamp(props.order.createdAt))
 </script>
 
 <template>

@@ -51,3 +51,27 @@ test('sin fecha o importe se omiten valores ficticios y se distingue un envío a
   assert.doesNotMatch(clientLinkCompletedMessage(missing), /\$|10:00/)
   assert.match(generateOrderSummary({ ...missing, deliveryValue: 0 }), /\$0\.00/)
 })
+
+const { deliveryCalendarDate, deliverySchedule, deliveryAmount, orderTimestamp } =
+  await vite.ssrLoadModule('/src/utils/orderDelivery.ts')
+
+test('el reporte conserva el día de entrega y el registro usa la hora de Ecuador', () => {
+  assert.equal(deliveryCalendarDate(order.deliveryDate), '23/12/2026')
+  assert.equal(deliveryCalendarDate('2026-12-23'), '23/12/2026')
+  assert.equal(deliverySchedule(order), '23/12/2026, 10:00')
+  assert.equal(orderTimestamp(order.createdAt), '21/12/2026, 20:38')
+  assert.equal(orderTimestamp('2027-01-01T04:59:00Z'), '31/12/2026, 23:59')
+  assert.equal(orderTimestamp('2027-01-01T05:00:00Z'), '01/01/2027, 00:00')
+  assert.equal(deliveryCalendarDate(null), '')
+  assert.equal(deliveryCalendarDate('sin fecha'), '')
+  assert.equal(orderTimestamp('sin fecha'), '')
+})
+
+test('el valor definitivo no se sustituye por la estimación ni se cobra otra vez', () => {
+  assert.equal(deliveryAmount(order), '$9.00')
+  const missing = { ...order, deliveryValue: undefined }
+  assert.equal(deliveryAmount(missing), '')
+  assert.equal(deliveryAmount(missing, true), '$6.00')
+  assert.equal(deliveryAmount({ ...order, deliveryValue: 0 }), '$0.00')
+  assert.equal(deliveryAmount({ ...order, deliveryType: 'retiro' }), '')
+})

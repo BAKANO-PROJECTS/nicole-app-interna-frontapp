@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { orderTimestamp } from '@/utils/orderDelivery'
 
 const props = defineProps<{
   auditLog?: Array<{
@@ -30,16 +31,6 @@ const sortedLogs = computed(() => {
 
   return logs.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
 })
-
-const formatDate = (dateStr: string) => {
-  return new Date(dateStr).toLocaleString('es-EC', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
 
 const getActionIcon = (action: string) => {
   if (action.includes('Creado')) return 'fa-plus-circle'
@@ -84,7 +75,7 @@ const getActionClass = (action: string) => {
           <div class="timeline-content">
             <div class="timeline-header">
               <span class="action-name">{{ log.action }}</span>
-              <span class="action-at">{{ formatDate(log.at) }}</span>
+              <span class="action-at">{{ orderTimestamp(log.at) }}</span>
             </div>
             <div class="action-user">
               <i class="fa-solid fa-user"></i> {{ log.user }}
