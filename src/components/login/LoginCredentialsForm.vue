@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AuthService from '@/services/auth.service'
 
+const props = defineProps<{ resumeOrder?: { orderId: string; userId: string } }>()
 const emit = defineEmits<{ (e: 'forgot', email: string): void }>()
 
 const router = useRouter()
@@ -39,12 +40,16 @@ const handleLogin = async () => {
       return
     }
     localStorage.setItem('user_info', JSON.stringify(response.user))
-    router.push(HOME_BY_ROLE[response.user.role] || '/')
+    const resume = props.resumeOrder
+    if (resume && resume.userId === response.user._id) {
+      await router.replace({ name: 'order-detail', params: { id: resume.orderId } })
+      return
+    }
+    router.replace(HOME_BY_ROLE[response.user.role] || '/')
   } catch (err: any) {
     error.value = (err.status === 401 || err.message === 'USER_NOT_FOUND' || err.message === 'PASSWORD_INCORRECT')
       ? 'Correo o contraseña incorrectos. Vuelve a intentarlo.'
       : 'No pudimos iniciar sesión. Revisa tu conexión e inténtalo de nuevo.'
-    console.error(err)
   } finally {
     isLoading.value = false
   }
@@ -92,7 +97,7 @@ const handleLogin = async () => {
     </label>
 
     <Transition name="shake-fade">
-      <div v-if="error" class="error-message">
+      <div v-if="error" class="error-message" role="alert">
         <i class="fa-solid fa-circle-exclamation"></i>
         <span>{{ error }}</span>
       </div>
