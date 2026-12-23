@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Action, TrackingRow } from './types'
-import { isDelivered, labels, localTime, productionLabel, statusText, templates } from './tracking'
+import { deliveryText, isDelivered, labels, localTime, productionLabel, statusText, templates } from './tracking'
 
 const props = defineProps<{ row: TrackingRow; disabled: boolean }>()
 defineEmits<{ action: [value: Action] }>()
@@ -25,8 +25,8 @@ const explanations = computed(() => {
 })
 
 const stage = computed(() => {
-  if (props.row.deliveredAt) return 'Entregado ' + localTime(props.row.deliveredAt)
-  if (isDelivered(props.row)) return 'Entregado sin hora'
+  if (props.row.deliveredAt) return 'Pedido entregado ' + localTime(props.row.deliveredAt)
+  if (isDelivered(props.row)) return 'Pedido entregado sin hora'
   if (props.row.readyAt) {
     const text = props.row.type === 'retiro' ? 'Listo ' : 'En camino '
     return text + localTime(props.row.readyAt)
@@ -50,10 +50,11 @@ const stage = computed(() => {
       </div>
 
       <div class="notices">
-        <div v-for="{label, mark, name} in notices" :key="name" class="notice" :class="mark.state">
+        <div v-for="{label, mark, name} in notices" :key="name" class="notice" :class="mark.delivery || mark.state">
           <span>{{ label }}</span>
-          <strong>{{ statusText[mark.state] }}</strong>
-          <span v-if="mark.at">{{ localTime(mark.at) }}</span>
+          <strong>{{ mark.delivery ? deliveryText[mark.delivery] : statusText[mark.state] }}</strong>
+          <span v-if="mark.deliveryAt">Act. {{ localTime(mark.deliveryAt) }}</span>
+          <span v-else-if="mark.at">Registro {{ localTime(mark.at) }}</span>
           <span v-else-if="name === 'pedido_agradecimiento' && row.thanksDue">Desde {{ localTime(row.thanksDue) }}</span>
         </div>
       </div>
@@ -80,6 +81,8 @@ const stage = computed(() => {
         <p v-for="item in notices" :key="item.name">
           <b>{{ item.name }}</b> · {{ statusText[item.mark.state] }}
           {{ localTime(item.mark.at) }} {{ item.mark.by }}
+          <span v-if="item.mark.delivery"> · WhatsApp · {{ deliveryText[item.mark.delivery] }}</span>
+          <span v-if="item.mark.deliveryAt"> · Actualizado {{ localTime(item.mark.deliveryAt) }}</span>
           <span v-if="item.mark.detail"> · {{ item.mark.detail }}</span>
         </p>
         <p v-if="row.readyAt">{{ row.type === 'retiro' ? 'Listo en tienda' : 'Salida' }} · {{ localTime(row.readyAt) }}</p>
@@ -129,9 +132,10 @@ p { margin: 0; }
   border-top: 3px solid #dcd7e1;
   padding-top: 6px;
 
-  &.accepted, &.manual { border-color: #248167; strong { color: #116047; } }
-  &.error, &.blocked, &.unknown { border-color: #c06331; strong { color: #9e3e1a; } }
-  &.processing { border-color: $NICOLE-PURPLE; }
+  &.delivered, &.read { border-color: #248167; strong { color: #116047; } }
+  &.sent { border-color: #316eb6; strong { color: #215896; } }
+  &.failed, &.error, &.blocked, &.unknown { border-color: #c06331; strong { color: #9e3e1a; } }
+  &.accepted, &.manual, &.processing, &.queued { border-color: $NICOLE-PURPLE; }
 }
 
 .stage strong { color: var(--ink); }
