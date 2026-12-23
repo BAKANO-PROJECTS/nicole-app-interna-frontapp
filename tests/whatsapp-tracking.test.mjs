@@ -9,7 +9,7 @@ const vite = await createServer({
   appType: 'custom'
 })
 after(() => vite.close())
-const { internalPhone, localTime, matches, nextDate, searchRow, templates, promptText } =
+const { internalPhone, localTime, matches, nextDate, searchRow, templates, promptText, summarize, trialMark } =
   await vite.ssrLoadModule('/src/views/orders/tracking/tracking.ts')
 
 const row = {
@@ -62,4 +62,36 @@ test('la prueba interna excluye teléfonos de relleno o no ecuatorianos', () => 
   for (const value of ['0999999999', '9999999999', '021234567', '+14155550000', '', '0912345678x']) {
     assert.equal(internalPhone(value), '')
   }
+})
+
+test('el resumen cuenta una vez cada mensaje y separa las dos modalidades de M2', () => {
+  const mark = delivery => ({ state: 'accepted', delivery })
+  const { counts, totals } = summarize([
+    { ...row, m1: mark('sent'), m2: mark('delivered'), thanks: mark('read') },
+    { ...row, type: 'delivery', m1: mark('queued'), m2: mark('failed'), thanks: { state: 'blocked' } },
+    { ...row, m1: mark('unknown'), m2: { state: 'manual' } },
+    row
+  ])
+  assert.equal(counts.pickup.delivered, 1)
+  assert.equal(counts.route.failed, 1)
+  assert.equal(counts.production.unknown, 3)
+  assert.deepEqual(totals, { sent: 1, delivered: 1, read: 1, failed: 1, unknown: 4 })
+})
+
+test('entregar un pedido no demuestra entrega del mensaje y viceversa', () => {
+  const receipt = { ...row, m1: { state: 'accepted', delivery: 'delivered' } }
+  assert.equal(matches(receipt, 'delivered'), false)
+  const failure = { ...row, delivered: true, m2: { state: 'accepted', delivery: 'failed' } }
+  assert.ok(matches(failure, 'delivered'))
+  assert.ok(matches(failure, 'failed'))
+  assert.ok(matches(failure, 'incidents'))
+  assert.ok(matches({ ...row, m1: { state: 'error' } }, 'failed'))
+  assert.equal(matches(row, 'failed'), false)
+})
+
+test('las pruebas antiguas conservan la aceptación sin inventar entrega y ceden al estado real', () => {
+  const board = { tests: ['pickup', 'route'], trials: [{ stage: 'route', mark: { state: 'accepted', delivery: 'failed' } }] }
+  assert.deepEqual(trialMark(board, 'pickup'), { state: 'accepted' })
+  assert.equal(trialMark(board, 'route').delivery, 'failed')
+  assert.equal(trialMark(board, 'thanks'), undefined)
 })
