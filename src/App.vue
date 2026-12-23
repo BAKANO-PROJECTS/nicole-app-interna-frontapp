@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppSidebar from './components/AppSidebar.vue'
 import ToastContainer from './components/ToastContainer.vue'
-import SessionExpiredModal from './components/SessionExpiredModal.vue'
 import DialogModal from './components/DialogModal.vue'
 import UpdateBanner from './components/UpdateBanner.vue'
 
@@ -20,7 +19,6 @@ const fullScreen = computed(() => route.name === 'login' || route.name === 'kitc
     </div>
     <ToastContainer />
     <DialogModal />
-    <SessionExpiredModal />
     <UpdateBanner />
   </div>
 </template>
