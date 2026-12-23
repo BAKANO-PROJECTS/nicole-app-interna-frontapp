@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { takeExpiredOrder } from '@/composables/useSessionExpired'
 import LoginBrandPanel from '@/components/login/LoginBrandPanel.vue'
 import LoginCredentialsForm from '@/components/login/LoginCredentialsForm.vue'
 import LoginForgotForm from '@/components/login/LoginForgotForm.vue'
 
+const expired = useRoute().query.sesion === 'vencida'
+const resumeOrder = expired ? takeExpiredOrder() : undefined
 const showForgot = ref(false)
 const forgotEmail = ref('')
 
@@ -14,19 +18,27 @@ const openForgot = (email: string) => {
 </script>
 
 <template>
-  <div class="login-page">
-    <LoginBrandPanel />
+  <div class="login-page" :class="{ expired }">
+    <LoginBrandPanel v-if="!expired" />
 
     <main class="form-panel">
       <div class="form-box">
-        <div class="mobile-brand">
+        <span v-if="expired" class="brand-logo" role="img" aria-label="Nicole Pastry Arts"></span>
+        <div v-else class="mobile-brand">
           <span class="brand-dot"></span>
           <span>Nicole <em>Pastry Arts</em></span>
         </div>
 
         <header class="form-head">
-          <h1>{{ showForgot ? 'Recuperar acceso' : 'Bienvenida de nuevo' }}</h1>
-          <p v-if="!showForgot">Entra con tu correo del equipo para continuar.</p>
+          <h1 v-if="showForgot">Recuperar acceso</h1>
+          <template v-else-if="expired">
+            <h1>Tu sesión venció</h1>
+            <p>{{ resumeOrder ? 'Inicia sesión con tu cuenta para volver al pedido.' : 'Inicia sesión de nuevo para continuar.' }}</p>
+          </template>
+          <template v-else>
+            <h1>Bienvenida de nuevo</h1>
+            <p>Entra con tu correo del equipo para continuar.</p>
+          </template>
         </header>
 
         <LoginForgotForm
@@ -34,7 +46,7 @@ const openForgot = (email: string) => {
           :initial-email="forgotEmail"
           @back="showForgot = false"
         />
-        <LoginCredentialsForm v-else @forgot="openForgot" />
+        <LoginCredentialsForm v-else :resume-order="resumeOrder" @forgot="openForgot" />
       </div>
     </main>
   </div>
@@ -106,5 +118,83 @@ const openForgot = (email: string) => {
   }
 
   p { margin: 0; font-size: 0.89rem; color: $text-light; }
+}
+
+.expired {
+  background: radial-gradient(ellipse at top, #fffaf4, $NICOLE-CREAM 72%);
+  font-family: $font-interface;
+
+  .form-panel {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 1rem;
+    background: transparent;
+  }
+
+  .form-box {
+    box-sizing: border-box;
+    max-width: 26rem;
+    padding: clamp(1.35rem, 6vw, 2.25rem);
+    border-radius: 1.4rem;
+    box-shadow: 0 16px 52px rgba($purple-dark, 0.09), 0 2px 6px rgba($purple-dark, 0.03);
+  }
+
+  .brand-logo {
+    display: block;
+    margin: 0 auto 1.5rem;
+    width: 6rem;
+    height: 6rem;
+    background: $NICOLE-PURPLE;
+    mask: url('@/assets/logos/nicole-pastry-arts.svg') center / contain no-repeat;
+  }
+
+  .form-head {
+    text-align: center;
+
+    h1 {
+      font-size: 1.75rem;
+      color: $purple-dark;
+    }
+
+    p {
+      max-width: 31ch;
+      margin: 0 auto;
+      color: $gray-700;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      text-wrap: balance;
+    }
+  }
+
+  :deep(.field-label) {
+    font-size: 0.88rem;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  :deep(.input-wrap input) {
+    font-size: 1rem;
+    background: $white;
+    border-color: $gray-300;
+
+    &::placeholder { color: $gray-600; }
+    &:focus { border-color: $NICOLE-PURPLE; }
+  }
+
+  :deep(.eye-btn), :deep(.link-btn) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  :deep(.error-message) { color: #9e253b; }
+  :deep(.eye-btn) { right: 1px; color: $gray-700; }
+  :deep(.btn-primary) { background: $NICOLE-PURPLE; box-shadow: none; }
+  :deep(.btn-primary:hover) { background: $purple-hover; }
+  :deep(button:focus-visible) { outline: 2px solid $NICOLE-PURPLE; outline-offset: 2px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    :deep(.shake-fade-enter-active), :deep(.btn-primary) { animation: none; transition: none; }
+    :deep(.btn-primary:hover) { transform: none; }
+  }
 }
 </style>
