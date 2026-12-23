@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import tracking from '@/services/orderTracking.service'
-import { internalPhone, nextDate } from './tracking'
+import { internalPhone, nextDate, stages, trialMark, deliveryText } from './tracking'
 import type { Board, Stage } from './types'
 
 const props = defineProps<{ board: Board; disabled: boolean; stale: boolean }>()
 const emit = defineEmits<{ refresh: []; busy: [value: boolean] }>()
 
-const stages: { key: Stage; label: string; template: string }[] = [
-  { key: 'production', label: 'Producción', template: 'pedido_hoy_produccion' },
-  { key: 'pickup', label: 'Retiro', template: 'pedido_listo_retiro' },
-  { key: 'route', label: 'En camino', template: 'pedido_en_camino' },
-  { key: 'thanks', label: 'Gracias', template: 'pedido_agradecimiento' }
-]
+function testStatus(key: Stage) {
+  const mark = trialMark(props.board, key)
+  if (mark?.delivery) return deliveryText[mark.delivery]
+  return props.board.tests?.includes(key) ? 'Aceptada por el CRM' : ''
+}
 
 const phone = ref('')
 const password = ref<HTMLInputElement>()
@@ -120,7 +119,9 @@ async function submit(operation: 'test' | 'enable' | 'disable', stage?: Stage) {
           <div v-for="s in stages" :key="s.key">
             <strong>{{ s.label }}</strong>
             <span>{{ s.template }}</span>
-            <b v-if="board.tests?.includes(s.key)">Aceptada por el CRM</b>
+            <b v-if="testStatus(s.key)" :class="{ failed: trialMark(board, s.key)?.delivery === 'failed' }">
+              {{ testStatus(s.key) }}
+            </b>
             <button type="button" :disabled="disabled || stale || !!pending" @click="submit('test', s.key)">
               <template v-if="pending === s.key">Procesando…</template>
               <template v-else>{{ board.tests?.includes(s.key) ? 'Repetir' : 'Enviar' }} prueba · {{ s.label }}</template>
@@ -170,7 +171,7 @@ a { color: $NICOLE-PURPLE; }
   border-radius: 10px;
   gap: 4px;
   span { color: var(--sub); font-size: .82rem; margin-bottom: 6px; }
-  b { color: #125c42; font-size: .82rem; margin-bottom: 6px; }
+  b { color: var(--sub); font-size: .82rem; margin-bottom: 6px; }
 }
 .approval { flex-direction: row; cursor: pointer; align-items: center; min-height: 44px; }
 button {
@@ -189,6 +190,7 @@ button {
   &.primary { background: $NICOLE-PURPLE; color: white; }
   &.stop { color: #a32d22; border-color: #b93b30; }
 }
+b.failed { color: #a32d22; }
 p[role] {
   font-weight: 600;
   color: #145b42;
