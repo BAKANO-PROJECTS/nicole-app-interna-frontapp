@@ -1,4 +1,4 @@
-import { deliveryMessage, deliverySchedule, isShippingLine } from './orderDelivery'
+import { deliveryMessage, scheduleMessage, isShippingLine } from './orderDelivery'
 
 /**
  * Estado visible del link de gestión de entrega de un pedido (contrato v8).
@@ -69,14 +69,14 @@ export function clientLinkMessage(order: any): string {
   return [
     greeting(order),
     '',
-    `Total de tu pedido: $${Number(order?.totalValue || 0).toFixed(2)}`,
+    `🧾 Total de tu pedido: $${Number(order?.totalValue || 0).toFixed(2)}`,
     ...deliveryMessage(order, true),
     items,
     '',
-    `Ahora completa en este link ${what}, la fecha y hora, y tus datos si necesitas factura:`,
+    `🔗 Ahora completa en este link ${what}, la fecha y hora, y tus datos si necesitas factura:`,
     clientLinkUrl(order),
     '',
-    'Consulta los horarios disponibles en el enlace. El enlace vence en 7 días.'
+    '📅 Consulta los horarios disponibles en el enlace. El enlace vence en 7 días.'
   ].join('\n')
 }
 
@@ -85,19 +85,18 @@ export function clientLinkMessage(order: any): string {
  * el mismo link para que revise su pedido cuando quiera.
  */
 export function clientLinkCompletedMessage(order: any): string {
-  const when = deliverySchedule(order, true)
   const where = order?.deliveryType === 'delivery'
-    ? `🛵 Entrega en ${order?.deliveryAddress || 'la dirección que nos diste'}`
+    ? `📍 Entrega en ${order?.deliveryAddress || 'la dirección que nos diste'}`
     : `📍 Retiro en ${order?.branch || 'la tienda que elegiste'}`
   return [
     greeting(order),
     '',
-    'Tu pedido quedó agendado:',
-    ...(when ? [`📅 ${when}`] : []),
+    '✅ *Tu pedido quedó agendado*',
+    ...scheduleMessage(order),
     ...deliveryMessage(order),
     where,
     '',
-    'En este link puedes revisar tu pedido cuando quieras:',
+    '🔗 En este link puedes revisar tu pedido cuando quieras:',
     clientLinkUrl(order),
     '',
     'Si necesitas cambiar algo, escríbenos por aquí.'
