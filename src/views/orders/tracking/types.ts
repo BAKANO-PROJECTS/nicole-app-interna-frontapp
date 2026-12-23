@@ -2,6 +2,8 @@ export type Stage = 'production' | 'pickup' | 'route' | 'thanks'
 export type Action = 'ready' | 'depart' | 'delivered' | 'pause' | 'resume' | 'manual1' | 'manual2' | 'manual3' | 'retry'
 export interface Mark {
   state: 'pending' | 'accepted' | 'manual' | 'error' | 'unknown' | 'processing' | 'blocked'
+  delivery?: 'queued' | 'sent' | 'delivered' | 'read' | 'failed' | 'unknown'
+  deliveryAt?: string
   at?: string
   by?: string
   detail?: string
@@ -38,6 +40,7 @@ export interface Board {
   connection?: string
   tested?: boolean
   tests?: Stage[]
+  trials?: { stage: Stage; mark: Mark }[]
   enabled?: boolean
   rows: TrackingRow[]
 }
