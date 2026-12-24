@@ -1,4 +1,5 @@
 interface DeliveryDetails {
+  contificoSource?: 'nicole' | 'sucree'
   deliveryDate?: string | null
   deliveryTime?: string | null
   deliveryType?: string
@@ -52,6 +53,7 @@ export function deliveryAmount(order: DeliveryDetails, estimated = false): strin
   if (type !== 'delivery') return ''
   const value = order.deliveryValue ?? (estimated ? order.clientLink?.estimatedDeliveryValue : null)
   if (value == null || !Number.isFinite(value) || value < 0) return ''
+  if (order.contificoSource === 'sucree' && value < 0.01) return ''
   return `$${value.toFixed(2)}`
 }
 

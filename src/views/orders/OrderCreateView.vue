@@ -225,7 +225,8 @@ const onCartSubmit = () => {
   if (hasDeliveryProduct && formData.deliveryType !== 'delivery') {
     formData.deliveryType = 'delivery'
   }
-  const legacyFreeDelivery = isEditMode.value && originalOrder.value?.deliveryType === 'delivery' && !Number(originalOrder.value.deliveryValue)
+  const legacyFreeDelivery = isEditMode.value && activeCartSource.value !== 'sucree' &&
+    originalOrder.value?.deliveryType === 'delivery' && !Number(originalOrder.value.deliveryValue)
   if (formData.deliveryType === 'delivery' && !legacyFreeDelivery) {
     const fee = Math.round(Number(formData.deliveryValue) * 100)
     if (!Number.isSafeInteger(fee) || fee < 1 || !hasDeliveryProduct || Math.round(hasDeliveryProduct.price * 100) !== fee) {
@@ -430,6 +431,7 @@ onMounted(async () => {
         name: p.name,
         price: p.price,
         quantity: p.quantity,
+        source: order.contificoSource,
         isCourtesy: p.isCourtesy || false
       }))
       // Una línea de envío implica delivery: así el valor y la línea no se pisan al cargar.

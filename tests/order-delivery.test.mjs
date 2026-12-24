@@ -73,5 +73,6 @@ test('el valor definitivo no se sustituye por la estimación ni se cobra otra ve
   assert.equal(deliveryAmount(missing), '')
   assert.equal(deliveryAmount(missing, true), '$6.00')
   assert.equal(deliveryAmount({ ...order, deliveryValue: 0 }), '$0.00')
+  assert.equal(deliveryAmount({ ...order, contificoSource: 'sucree', deliveryValue: 0 }), '')
   assert.equal(deliveryAmount({ ...order, deliveryType: 'retiro' }), '')
 })
