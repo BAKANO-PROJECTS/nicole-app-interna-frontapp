@@ -5,6 +5,7 @@ import { formatECT } from '@/utils/dateUtils'
 import type { DailyFormData } from '@/services/pos-restock.service'
 import { XL, xlBox, xlStyle } from '@/utils/excelTheme'
 import { printWorksheet } from '@/utils/printWorksheet'
+import { clientOrdersHtml } from '@/utils/clientOrdersHtml'
 import { resolveMaster, masterOf, type MasterInfo } from '@/composables/useMasterList'
 
 /**
@@ -20,7 +21,7 @@ async function masterForOrders(orders: any[]): Promise<((o: any, p: any) => Mast
 }
 const groupLabel = (info: MasterInfo) => info.group.toUpperCase()
 
-/** 'xlsx' descarga el Excel; 'pdf' imprime la misma hoja en una sola página (ajustada al ancho). */
+/** 'xlsx' descarga el Excel; 'pdf' imprime la misma hoja en una sola página (ajustada al ancho); la Orden de Entrega agrega los pedidos en hojas aparte. */
 export type ExportOutput = 'xlsx' | 'pdf'
 
 export function useOrderExport() {
@@ -243,9 +244,11 @@ export function useOrderExport() {
     categoryByName?: Record<string, string>,
     output: ExportOutput = 'xlsx',
     // clientDetail: en "PEDIDOS DE CLIENTES" agrega la fecha de entrega y el
-    // comentario completo (todas sus líneas). Solo lo pide el botón "Orden de
-    // Entrega" de la pantalla Pedidos (/orders), que usa ventas (Rebecca).
-    opts: { clientDetail?: boolean } = {}
+    // comentario completo (todas sus líneas). Lo piden el botón "Orden de
+    // Entrega" de la pantalla Pedidos (/orders), que usa ventas (Rebecca), y el
+    // Resumen de Producción.
+    // company: marca de los pedidos, para el título (el filtro lo hace quien llama).
+    opts: { clientDetail?: boolean; company?: string } = {}
   ) => {
     isExporting.value = true
     try {
@@ -369,7 +372,7 @@ export function useOrderExport() {
 
       // Título
       let r = 0
-      wsData.push([`ORDEN DE PRODUCCIÓN Y DESPACHO · ${dateLabel}`, ...Array(totalCols - 1).fill('')])
+      wsData.push([`ORDEN DE PRODUCCIÓN Y DESPACHO · ${opts.company ? `${opts.company.toUpperCase()} · ` : ''}${dateLabel}`, ...Array(totalCols - 1).fill('')])
       merge(r, 0, r, lastCol)
       for (let c = 0; c < totalCols; c++) S(r, c, { font: { bold: true, sz: 15, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: PURPLE } }, alignment: { vertical: 'center', indent: 1 } })
       rowHeights[r] = { hpt: 30 }
@@ -462,7 +465,7 @@ export function useOrderExport() {
       // Con detalle, la tabla de clientes puede necesitar más columnas que la de arriba
       const detailLast = detail ? Math.max(lastCol, 9) : lastCol
       const detailCols = detailLast + 1
-      // En el PDF para imprimir va solo la tabla (una hoja): el detalle de clientes queda en el Excel.
+      // En el PDF los pedidos no van en esta hoja (se encogería la letra): salen en hojas aparte, ver printWorksheet.
       if (clientOrders.length && output === 'xlsx') {
         wsData.push(blankRow())
         r++
@@ -557,7 +560,13 @@ export function useOrderExport() {
         ws[ref].s = styles[ref]
       })
       if (output === 'pdf') {
-        printWorksheet(ws, `Orden de Despacho ${dateLabel}`)
+        const ordersHtml = clientOrdersHtml(clientOrders, o => {
+          const { branch, kind } = destOf(o)
+          if (kind === 'DELIVERY') return { label: 'Delivery', address: o.deliveryAddress || '', color: PLANT_COLOR.soft }
+          if (!branch) return { label: 'Retiro en planta', color: PLANT_COLOR.soft }
+          return { label: `${branch} (retiro)`, color: colorAt.get(colOf(`${branch}|CLI`))?.soft || 'FFFFFF' }
+        })
+        printWorksheet(ws, `Orden de Despacho ${dateLabel}`, ordersHtml)
         return
       }
       XLSX.utils.book_append_sheet(wb, ws, 'Despacho')

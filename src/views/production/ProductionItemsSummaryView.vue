@@ -177,6 +177,13 @@ const handleExportClick = (mode: 'dispatch' | 'production') => {
   showExportModal.value = true
 }
 
+// La Orden de Entrega sale solo con pedidos de Nicole (Operaciones, 30/12/2026).
+// La Orden de Producción no cambia: sigue con las dos marcas.
+const ordersForExport = (opts: { date: string; destinations: ExportDestinations }) => {
+  const orders = filterOrdersForExport({ date: opts.date, destination: opts.destinations })
+  return exportMode.value === 'dispatch' ? orders.filter(o => o.contificoSource !== 'sucree') : orders
+}
+
 // Cuántos pedidos saldrían con la fecha/sucursal elegidas en el modal
 const exportPreviewCount = ref<number | null>(null)
 
@@ -184,7 +191,7 @@ type ExportDestinations = 'all' | string[]
 
 const updateExportPreview = (opts: { destinations: ExportDestinations; date: string }) => {
   try {
-    exportPreviewCount.value = filterOrdersForExport({ date: opts.date, destination: opts.destinations }).length
+    exportPreviewCount.value = ordersForExport(opts).length
   } catch {
     exportPreviewCount.value = null
   }
@@ -198,18 +205,18 @@ const handleExportConfirm = async (opts: {
 }) => {
   try {
     // Pedidos por sucursales marcadas y fecha, independiente de los filtros de la pantalla
-    const ordersToExport = filterOrdersForExport({ date: opts.date, destination: opts.destinations })
+    const ordersToExport = ordersForExport(opts)
 
     if (ordersToExport.length === 0) {
       showError('No hay pedidos con esa fecha y sucursales. Cambia la fecha o marca "Todas las sucursales".')
       return
     }
 
-    // Excel o PDF para imprimir (la misma hoja, en una sola página ajustada al ancho)
+    // Excel o PDF para imprimir (los totales en una página ajustada al ancho y los pedidos en las siguientes)
     const done = opts.format === 'pdf' ? 'lista para imprimir.' : 'exportada (Excel descargado).'
     if (exportMode.value === 'dispatch') {
       const label = opts.destinations === 'all' ? 'Todas las sucursales' : opts.destinations.join(' + ')
-      await exportDispatchOrder(ordersToExport, label, contificoCatByName.value, opts.format)
+      await exportDispatchOrder(ordersToExport, label, contificoCatByName.value, opts.format, { clientDetail: true, company: 'Nicole' })
       success(`Orden de Entrega ${done}`)
     } else {
       // Categorías tal cual Contífico

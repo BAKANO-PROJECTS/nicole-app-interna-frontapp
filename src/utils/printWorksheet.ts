@@ -1,5 +1,6 @@
 // @ts-ignore
 import XLSX from 'xlsx-js-style'
+import { CLIENT_ORDERS_CSS, esc } from '@/utils/clientOrdersHtml'
 
 /**
  * "PDF para imprimir": imprime la MISMA hoja que se exporta a Excel (mismos colores, bloques y
@@ -11,9 +12,6 @@ import XLSX from 'xlsx-js-style'
 const MM = 96 / 25.4 // px por milímetro
 const MARGIN_MM = 8
 const PAGE = { portrait: { w: 210, h: 297 }, landscape: { w: 297, h: 210 } }
-
-const esc = (s: unknown) =>
-  String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 const hex = (rgb?: string) => (rgb && /^[0-9a-f]{6,8}$/i.test(rgb) ? `#${rgb.slice(-6)}` : '')
 
@@ -75,7 +73,8 @@ export function worksheetToHtml(ws: any): { html: string; width: number } {
   return { html: `<table id="sheet" style="width:${width}px">${colgroup}<tbody>${body}</tbody></table>`, width }
 }
 
-export function printWorksheet(ws: any, title: string): void {
+/** `afterHtml`: contenido que va en hojas aparte, debajo de la hoja (los pedidos de clientes). */
+export function printWorksheet(ws: any, title: string, afterHtml = ''): void {
   const { html } = worksheetToHtml(ws)
 
   const iframe = document.createElement('iframe')
@@ -130,6 +129,6 @@ html, body { margin: 0; padding: 0; background: #fff; }
 body { font-family: Calibri, Carlito, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1E293B; font-size: 11pt; }
 table { border-collapse: collapse; table-layout: fixed; }
 td { padding: 1px 4px; vertical-align: middle; overflow: hidden; line-height: 1.15; }
-</style></head><body>${html}</body></html>`
+${afterHtml ? CLIENT_ORDERS_CSS : ''}</style></head><body>${html}${afterHtml}</body></html>`
   document.body.appendChild(iframe)
 }
