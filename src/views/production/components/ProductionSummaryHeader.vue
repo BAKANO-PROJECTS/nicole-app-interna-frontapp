@@ -83,7 +83,7 @@ const sources = [
       <button
         class="btn-export-prod delivery"
         :disabled="isExporting"
-        title="Excel para despachar los pedidos a cada destino (elige sucursal y fecha)"
+        title="PDF o Excel de los pedidos de Nicole por sucursal y fecha"
         @click="emit('export', 'dispatch')"
       >
         <i class="fas" :class="isExporting && exportMode === 'dispatch' ? 'fa-spinner fa-spin' : 'fa-truck-loading'"></i>

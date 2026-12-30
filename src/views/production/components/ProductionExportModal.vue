@@ -68,7 +68,7 @@ watch(() => props.isOpen, (open) => { if (open) emitPreview(); });
 const subtitle = computed(() =>
   props.mode === 'production'
     ? 'Para la cocina, agrupado por las categorías de Contífico.'
-    : 'Para despachar los pedidos a cada destino.'
+    : 'Solo pedidos de Nicole, por destino.'
 );
 
 const quickDate = (value: string) => {
@@ -140,7 +140,7 @@ const confirm = () => {
             <label :class="{ on: format === 'pdf' }">
               <input v-model="format" type="radio" value="pdf" name="export-format" />
               <i class="fa-solid fa-print"></i> PDF para imprimir
-              <small>Una sola hoja, ajustada al ancho</small>
+              <small>{{ mode === 'dispatch' ? 'Totales y detalle de pedidos' : 'Una sola hoja, ajustada al ancho' }}</small>
             </label>
           </div>
         </fieldset>
