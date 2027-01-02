@@ -31,13 +31,13 @@ export function isPrecioIvaIncluido(item: { contifico_id?: string; id?: string; 
  * Debe coincidir con `lineDiscountPercent` de `src/config/precio-final.config.ts` del backend.
  */
 export function lineDiscountPercent(
-  item: { name?: string; isCourtesy?: boolean },
+  item: { name?: string; isCourtesy?: boolean; couponExcluded?: boolean },
   opts: { globalDiscountPercentage?: number; isGlobalCourtesy?: boolean },
 ): number {
   if (item.isCourtesy || opts.isGlobalCourtesy) return 100
   const global = Number(opts.globalDiscountPercentage) || 0
   const name = String(item.name ?? '').toLowerCase()
   const isShipping = name.includes('delivery') || name.includes('envío') || name.includes('envio')
-  if (global > 0 && !isShipping) return Math.min(global, 100)
+  if (global > 0 && !item.couponExcluded && !isShipping) return Math.min(global, 100)
   return 0
 }

@@ -53,6 +53,7 @@ export interface CartItem {
   category?: string // Grouping name (e.g., 'Tortas enteras')
   categoryId?: string // Contifico ID
   isCourtesy?: boolean
+  couponExcluded?: boolean
   /** Nota del cliente para este producto (link de gestión). */
   customerNote?: string
   _id?: string
